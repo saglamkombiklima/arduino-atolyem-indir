@@ -5134,7 +5134,7 @@ function sehirView(){
     const bi = S_BINA.findIndex(b => b[0] === gx && b[1] === gy);
     if(bi < 0){ h += kare(gx, gy, sLevel() >= 3 || gy < 3 ? 'cim' : 'kilitli'); continue; }
     const b = S_BINA[bi][2], d = sBinaDurum(bi), [x, y] = sNokta(gx, gy);
-    if(d.durum === 'kilit'){ h += kare(gx, gy, 'kilitli', '', `data-act="sbina" data-i="${bi}"`); et += `<div class="sEtiket kilit" style="left:${x}px;top:${y - 70}px">🔒 Level ${d.level}</div>`; continue; }
+    if(d.durum === 'kilit'){ h += kare(gx, gy, 'kilitli', '', `data-act="sbina" data-i="${bi}"`); et += `<div class="sEtiket kilit" style="left:${x}px;top:${y - 70}px">🔒 ${d.level > sLevel() ? `Level ${d.level}` : `${d.kalan} durak sonra`}</div>`; continue; }
     h += kare(gx, gy, `${b}-${d.asama}`, d.durum === 'insaat' ? 'insaat' : d.durum === 'sirada' ? 'sirada' : 'bitti', `data-act="sbina" data-i="${bi}"`);
     if(d.durum === 'insaat') et += `<div class="sEtiket" style="left:${x}px;top:${y - 150}px">🚧 ${BINA_BILGI[b].ad} · ${d.kalan} durak</div><div class="sToz" style="left:${x - 30}px;top:${y - 20}px">💨</div><div class="sCekic" style="left:${x + 20}px;top:${y - 70}px">🔨</div>`;
     if(d.durum === 'sirada') et += `<div class="sEtiket sira" style="left:${x}px;top:${y - 70}px">⭐ Sıradaki: ${BINA_BILGI[b].ad}</div>`;
