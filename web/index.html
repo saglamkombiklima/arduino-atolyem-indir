@@ -5097,29 +5097,61 @@ const S_BINA = [   // yapım sırası: [gx, gy, bina]
   [1,1,'kirevi'], [3,1,'kafe'], [0,1,'villa'], [4,1,'park'], [1,2,'apart-balkon'], [3,2,'okul'], [1,4,'apart-cam'], [3,4,'fabrika'],
 ];
 const S_SUS = [[0,2,'cim'],[4,2,'cim'],[0,4,'cim'],[4,4,'cim'],[0,5,'cim'],[1,5,'cim'],[3,5,'cim'],[4,5,'cim']];
+// Her binanın şartı: level + parça + 🪙. İnşaat başlatılınca 3 durak bitirince tamamlanır.
 const BINA_BILGI = {
-  kirevi:        {ad:'Kır evi',        is:'Hava kararınca bahçe lambası kendiliğinden yanar.', parca:'Işık sensörü (LDR) + LED'},
-  kafe:          {ad:'Kafe',           is:'Kapıya biri yaklaşınca zil çalar, garson duyar.', parca:'Mesafe sensörü + buzzer'},
-  villa:         {ad:'Villa',          is:'Havuz suyu ısınınca pompa kendiliğinden çalışır.', parca:'Sıcaklık sensörü + motor'},
-  park:          {ad:'Park',           is:'Akşam lambalar yanar, çeşme düğmeyle açılır.', parca:'LDR + buton + LED'},
-  'apart-balkon':{ad:'Apartman',       is:'Merdiven ışığı butona basınca yanar, bir süre sonra söner.', parca:'Buton + LED + millis()'},
-  okul:          {ad:'Okul',           is:'Teneffüs zili saatinde kendiliğinden çalar.', parca:'Buzzer + zamanlama'},
-  'apart-cam':   {ad:'Cam kule',       is:'Otopark bariyeri araba gelince kalkar.', parca:'Mesafe sensörü + servo'},
-  fabrika:       {ad:'Fabrika',        is:'Konveyör bant ürünleri sayar, sayı dolunca alarm verir.', parca:'Motor + buton sayacı + buzzer'},
+  kirevi:        {ad:'Kır evi',  lv:1, parca:'led',   para:0,   is:'Kapı lambası kodla yanar, gece yolu aydınlatır.', kod:'digitalWrite(13, HIGH);'},
+  kafe:          {ad:'Kafe',     lv:1, parca:'res',   para:60,  is:'Tabela ışığı yanıp söner, müşteriler kafeyi uzaktan görür.', kod:'digitalWrite(9, HIGH); delay(500);'},
+  villa:         {ad:'Villa',    lv:1, parca:'kablo', para:120, is:'Bahçe lambaları sırayla yanar, yol gösterir.', kod:'for(int i=2;i<6;i++) digitalWrite(i, HIGH);'},
+  park:          {ad:'Park',     lv:2, parca:'btn',   para:150, is:'Düğmeye basınca çeşme açılır.', kod:'if(digitalRead(2)==LOW) digitalWrite(8, HIGH);'},
+  'apart-balkon':{ad:'Apartman', lv:2, parca:'buz',   para:200, is:'Kapı zili: butona basınca buzzer çalar.', kod:'tone(8, 880, 300);'},
+  okul:          {ad:'Okul',     lv:3, parca:'ldr',   para:250, is:'Hava kararınca bahçe ışıkları kendiliğinden yanar.', kod:'if(analogRead(A0) < 300) digitalWrite(13, HIGH);'},
+  'apart-cam':   {ad:'Cam kule', lv:3, parca:'pot',   para:300, is:'Ayar düğmesiyle asansör ışığının parlaklığı değişir.', kod:'analogWrite(9, analogRead(A0) / 4);'},
+  fabrika:       {ad:'Fabrika',  lv:4, parca:'servo', para:350, is:'Servo motor kapağı açıp kapatır, ürünler banda düşer.', kod:'kapak.write(90);'},
 };
-const S_DURAK = 28 / S_BINA.length;           // bina başına durak
+const SCOIN = '<span class="scoin"></span>';
+const S_INSA = 3;   // bir bina kaç durakta biter
 const sGece = () => document.documentElement.classList.contains('gece') || document.body.classList.contains('gece');
 const sImg = ad => (typeof SEHIR_IMG !== 'undefined' && (SEHIR_IMG[ad + (sGece() ? '-gece' : '')] || SEHIR_IMG[ad])) || '';
 const sNokta = (u, v) => [SH.adim[0] * (u + v), SH.adim[1] * (u - v)];   // ızgara → ekran (zemin)
-const sIlerleme = () => ustaAktif() ? 28 : (typeof bitenDurak === 'function' ? bitenDurak() : 0);
-function sBinaDurum(i){
-  const p = sIlerleme(), bas = i * S_DURAK, f = (p - bas) / S_DURAK;
-  if(f >= 1) return {asama:5, durum:'bitti', kalan:0};
-  if(f > 0) return {asama: Math.min(4, 2 + Math.floor(f * 3)), durum:'insaat', kalan: Math.ceil(bas + S_DURAK - p)};
-  const ilkBos = S_BINA.findIndex((b, k) => sIlerleme() < (k + 1) * S_DURAK && sIlerleme() <= k * S_DURAK);
-  return i === ilkBos ? {asama:1, durum:'sirada', kalan: Math.ceil(bas - p) || 1} : {asama:0, durum:'kilit', kalan: Math.ceil(bas - p), level: Math.floor(bas / 7) + 1};
+const sIlerleme = () => typeof bitenDurak === 'function' ? bitenDurak() : 0;
+const sParca = id => typeof PARCA !== 'undefined' ? PARCA.find(p => p.id === id) : null;
+const sParcaVar = id => { const p = sParca(id); return !p || parcaAcik(p); };
+/* Kayıt: S.sehir = {bas:{binaNo: başladığı andaki biten durak sayısı}, gor:{binaNo:1}}.
+   🪙 hiçbir yerde saklanmaz: her seferinde ilerlemeden hesaplanır → kayıtta sayıyı değiştirmek işe yaramaz. */
+function sKayit(){
+  if(!S) return {bas:{}, gor:{}};
+  if(!S.sehir){   // eski kullanıcı: eski ilerlemesine göre bitmiş sayılan binalar korunur
+    S.sehir = {bas:{}, gor:{}}; const p = sIlerleme();
+    S_BINA.forEach((b, i) => { if((i + 1) * 3.5 <= p){ S.sehir.bas[i] = -100; S.sehir.gor[i] = 1; } });
+    try{ save(); }catch(e){}
+  }
+  S.sehir.gor = S.sehir.gor || {}; return S.sehir;
 }
-const sLevel = () => ustaAktif() ? HARITALAR.length + 1 : HARITALAR.filter((h, i) => haritaBitti(i)).length + 1;
+function sKazanc(){
+  if(!S) return 0; let k = 0;
+  Object.keys(S.done || {}).forEach(u => { if(S.done[u]) k += (typeof SINAV !== 'undefined' && SINAV[u]) ? 100 : 30; });
+  k += 40 * (typeof arizaCozulen === 'function' ? arizaCozulen() : 0);
+  k += 50 * HARITALAR.filter((h, i) => haritaBitti(i)).length;
+  return k;
+}
+const sHarcama = () => Object.keys(sKayit().bas).reduce((t, i) => t + (sKayit().bas[i] === -100 ? 0 : BINA_BILGI[S_BINA[i][2]].para), 0);
+const sPara = () => ustaAktif() ? 9999 : Math.max(0, sKazanc() - sHarcama());
+function sBinaDurum(i){
+  const b = S_BINA[i][2], B = BINA_BILGI[b], K = sKayit();
+  if(ustaAktif()) return {asama:5, durum:'bitti', kalan:0};
+  if(K.bas[i] != null){
+    const f = (sIlerleme() - K.bas[i]) / S_INSA;
+    if(f >= 1) return {asama:5, durum:'bitti', kalan:0};
+    return {asama: Math.min(4, 1 + Math.floor(f * 4)), durum:'insaat', kalan: Math.max(1, Math.ceil(K.bas[i] + S_INSA - sIlerleme()))};
+  }
+  const eksik = [];
+  if(sLevel() < B.lv) eksik.push({t:'lv', y:`⭐ Level ${B.lv}`});
+  if(!sParcaVar(B.parca)) eksik.push({t:'parca', y:`🧩 ${sParca(B.parca).ad}`});
+  if(sPara() < B.para) eksik.push({t:'para', y:`${SCOIN} ${B.para}`});
+  const mesgul = S_BINA.some((x, k) => K.bas[k] != null && (sIlerleme() - K.bas[k]) < S_INSA);
+  if(mesgul) eksik.push({t:'mesgul', y:'🚧 Önce süren inşaatı bitir'});
+  return {asama:0, durum: eksik.length ? 'kilit' : 'hazir', eksik, level:B.lv};
+}const sLevel = () => ustaAktif() ? HARITALAR.length + 1 : HARITALAR.filter((h, i) => haritaBitti(i)).length + 1;
 function sSiradaki(){
   for(let hi = 0; hi < HARITALAR.length; hi++){ const u = HARITALAR[hi].duraklar.find(x => durakAcik(x) && !durakBitti(x)); if(u) return u; }
   for(let hi = 0; hi < HARITALAR.length; hi++){ const u = HARITALAR[hi].duraklar.find(x => !durakBitti(x)); if(u) return u; }   // kilitli (ücretli) sıradaki
@@ -5134,10 +5166,12 @@ function sehirView(){
     const bi = S_BINA.findIndex(b => b[0] === gx && b[1] === gy);
     if(bi < 0){ h += kare(gx, gy, sLevel() >= 3 || gy < 3 ? 'cim' : 'kilitli'); continue; }
     const b = S_BINA[bi][2], d = sBinaDurum(bi), [x, y] = sNokta(gx, gy);
-    if(d.durum === 'kilit'){ h += kare(gx, gy, 'kilitli', '', `data-act="sbina" data-i="${bi}"`); et += `<div class="sEtiket kilit" style="left:${x}px;top:${y - 70}px">🔒 ${d.level > sLevel() ? `Level ${d.level}` : `${d.kalan} durak sonra`}</div>`; continue; }
+    if(d.durum === 'kilit' || d.durum === 'hazir'){ h += kare(gx, gy, 'kilitli', d.durum === 'hazir' ? 'sirada' : '', `data-act="sbina" data-i="${bi}"`);
+      const ilk = d.eksik && d.eksik.find(e => e.t !== 'mesgul');
+      et += d.durum === 'hazir' ? `<div class="sEtiket sira" style="left:${x}px;top:${y - 70}px">🏗️ ${BINA_BILGI[b].ad} kurulabilir!</div>` : `<div class="sEtiket kilit" style="left:${x}px;top:${y - 70}px">🔒 ${ilk ? ilk.y : BINA_BILGI[b].ad}</div>`; continue; }
     h += kare(gx, gy, `${b}-${d.asama}`, d.durum === 'insaat' ? 'insaat' : d.durum === 'sirada' ? 'sirada' : 'bitti', `data-act="sbina" data-i="${bi}"`);
     if(d.durum === 'insaat') et += `<div class="sEtiket" style="left:${x}px;top:${y - 150}px">🚧 ${BINA_BILGI[b].ad} · ${d.kalan} durak</div><div class="sToz" style="left:${x - 30}px;top:${y - 20}px">💨</div><div class="sCekic" style="left:${x + 20}px;top:${y - 70}px">🔨</div>`;
-    if(d.durum === 'sirada') et += `<div class="sEtiket sira" style="left:${x}px;top:${y - 70}px">⭐ Sıradaki: ${BINA_BILGI[b].ad}</div>`;
+
   }
   const [mx, my] = sNokta(2.5, 1.5);
   const muh = `<div class="sMuh" id="sMuh" style="left:${mx}px;top:${my}px">${avatarSVG(S.avatar, {id:'sm'})}<span>⛑️</span></div>`;
@@ -5145,11 +5179,11 @@ function sehirView(){
   const xp = H ? H.duraklar.filter(durakBitti).length / H.duraklar.length : 1;
   const sorun = typeof ARIZALAR !== 'undefined' ? ARIZALAR.length - (typeof arizaCozulen === 'function' ? arizaCozulen() : 0) : 0;
   const act = !u ? '' : !durakAcik(u) ? (typeof haritaOdemeli === 'function' && haritaOdemeli(haritaNo(u)) ? 'tamsurum' : 'lockmsg') : (typeof SINAV !== 'undefined' && SINAV[u]) ? 'sinavac' : (typeof OGREN !== 'undefined' && OGREN[u]) ? 'ogrenac' : 'open';
-  const rail = [['map','🗺️','Görevler'],['masa','🔧','Atölye'],['parcalar','🧩','Parçalar'],['fikirac','💡','Fikirler'],['bilgi','📚','Bilgi'],['ariza','🚨','Sorunlar'],['arsam','🏗️','Arsam'],['sklasik','☰','Tümü']]
+  const rail = [['map','🗺️','Görevler'],['masa','🔧','Atölye'],['parcalar','🧩','Parçalar'],['fikirac','💡','Fikirler'],['bilgi','📚','Bilgi'],['scanta','🎒','Çanta'],['ariza','🚨','Sorunlar'],['arsam','🏗️','Arsam'],['sklasik','☰','Tümü']]
     .filter(r => r[0] !== 'arsam' || (S && S.arsa)).map(([a, e, t]) => `<button class="sRbtn" data-act="${a}">${e}<b>${t}</b>${a === 'ariza' && sorun ? `<i>${sorun}</i>` : ''}</button>`).join('');
   return topBar(false) + `<div class="sehir ${sGece() ? 'gece' : ''}" id="sehir">
     <div class="sDunya" id="sDunya">${h}${et}${muh}<div id="sAraclar"></div></div>
-    <div class="sUst"><span class="sAd">⭐ Level ${lv} · Mühendis ${esc(S.name || '')}</span><span class="sXp"><i style="width:${Math.round(xp * 100)}%"></i></span></div>
+    <div class="sUst"><span class="sAd">⭐ Level ${lv} · Mühendis ${esc(S.name || '')} · <button class="sPara" data-act="scanta">${SCOIN} ${sPara()}</button></span><span class="sXp"><i style="width:${Math.round(xp * 100)}%"></i></span></div>
     <nav class="sRail">${rail}</nav>
     <div class="sZoom"><button data-act="szoom" data-d="1" aria-label="Yakınlaştır">＋</button><button data-act="szoom" data-d="-1" aria-label="Uzaklaştır">－</button><button data-act="szoom" data-d="0" aria-label="Ortala">⌖</button></div>
     ${u ? `<button class="sSira" data-act="${act}" data-id="${u}">▶ Sıradaki iş: ${typeof durakEmoji === 'function' ? durakEmoji(u) : ''} ${esc(typeof durakAd === 'function' ? durakAd(u) : u)}</button>` : `<div class="sSira bitti">🏆 Şehir tamamlandı! Yeni bölgeler güncellemeyle gelecek.</div>`}
@@ -5160,14 +5194,35 @@ EXTRA.sklasik = () => { ctx = {view:'home', help:{}, klasik:true}; render(); };
 EXTRA.ssehir = () => { ctx = {view:'home', help:{}}; render(); };
 AFTER.push(()=>{ if(ctx.view === 'home' && ctx.klasik && !document.querySelector('[data-act=ssehir]')){ const m = document.querySelector('.home'); m && m.insertAdjacentHTML('afterbegin', '<div class="row" style="justify-content:center"><button class="go" data-act="ssehir">🏙️ Şehre dön</button></div>'); } });
 
-/* ---------- bina kartı ---------- */
+/* ---------- bina kartı: şartlar + inşaatı başlat ---------- */
 EXTRA.sbina = t => { const i = +t.dataset.i, [,, b] = S_BINA[i], B = BINA_BILGI[b], d = sBinaDurum(i);
-  const res = d.asama ? `<img src="${sImg(b + '-' + (d.durum === 'bitti' ? 5 : d.asama))}" alt="" style="width:min(320px,80vw);display:block;margin:0 auto">` : `<img src="${sImg('kilitli')}" alt="" style="width:min(260px,70vw);display:block;margin:0 auto">`;
+  const res = `<img src="${sImg(d.asama ? b + '-' + d.asama : b + '-5')}" alt="" class="${d.asama ? '' : 'sHayal'}" style="width:min(300px,78vw);display:block;margin:0 auto">`;
   const asamalar = `<div class="sAsamalar">${[1,2,3,4,5].map(k => `<img src="${SEHIR_IMG[b + '-' + k]}" class="${k <= d.asama ? 'ok' : ''}" alt="">`).join('')}</div>`;
-  sheet(`${d.durum === 'bitti' ? '🏢' : d.durum === 'kilit' ? '🔒' : '🚧'} ${B.ad}`, `${res}
-    <p class="yk ${d.durum === 'bitti' ? 'kuruldu' : 'insaat'}">${d.durum === 'bitti' ? '✅ Bitti, şehrinde çalışıyor' : d.durum === 'insaat' ? `🚧 İnşaatta · ${d.kalan} durak sonra bitecek` : d.durum === 'sirada' ? '⭐ Sıradaki inşaat: bir durak bitir, kazı başlasın!' : `🔒 Level ${d.level}'de açılır`}</p>
-    ${asamalar}<p><b>🔧 Ne işe yarar?</b> ${B.is}</p><p><b>🧩 Çalıştıran parçalar:</b> ${B.parca}</p>`); };
+  const pc = sParca(B.parca), sart = [
+    [sLevel() >= B.lv, `⭐ Level ${B.lv}`, `şu an Level ${sLevel()}`],
+    [sParcaVar(B.parca), `🧩 ${pc ? pc.ad : B.parca}`, sParcaVar(B.parca) ? 'çantanda var' : 'görevlerde kazanılır'],
+    [sPara() >= B.para || sKayit().bas[i] != null, `${SCOIN} ${B.para}`, `sende ${sPara()} ${SCOIN}`]];
+  const sartlar = d.durum === 'bitti' || d.durum === 'insaat' ? '' : `<div class="sSart">${sart.map(([ok, ad, not]) => `<div class="${ok ? 'ok' : ''}">${ok ? '✅' : '⬜'} <b>${ad}</b> <small>${not}</small></div>`).join('')}</div>`;
+  const durum = d.durum === 'bitti' ? '✅ Bitti, şehrinde çalışıyor' : d.durum === 'insaat' ? `🚧 İnşaatta · ${d.kalan} görev sonra bitecek` : d.durum === 'hazir' ? '🏗️ Bütün şartlar tamam, inşaatı başlatabilirsin!' : (d.eksik.some(e => e.t === 'mesgul') && d.eksik.length === 1 ? '🚧 Önce süren inşaatı bitir.' : '🔒 Eksik şartları tamamla.');
+  sheet(`${d.durum === 'bitti' ? '🏢' : d.durum === 'insaat' ? '🚧' : d.durum === 'hazir' ? '🏗️' : '🔒'} ${B.ad}`, `${res}
+    <p class="yk ${d.durum === 'bitti' ? 'kuruldu' : 'insaat'}">${durum}</p>${sartlar}${d.durum === 'hazir' ? `<div class="row" style="justify-content:center"><button class="go" data-act="sinsa" data-i="${i}">🏗️ İnşaatı başlat${B.para ? ` · ${SCOIN} ${B.para}` : ''}</button></div>` : ''}
+    ${asamalar}<p><b>🔧 Ne işe yarar?</b> ${B.is}</p><p><b>💻 Çalıştıran kod:</b> <code>${esc(B.kod)}</code></p>`); };
+EXTRA.sinsa = t => { const i = +t.dataset.i, d = sBinaDurum(i); if(d.durum !== 'hazir') return;
+  sKayit().bas[i] = sIlerleme(); save(); closeSheet(); render();
+  toast(`🏗️ Kazı başladı! ${S_INSA} görev bitir, <b>${BINA_BILGI[S_BINA[i][2]].ad}</b> kat kat yükselsin.`); };
+/* bina bitince bir kere kutla */
+AFTER.push(() => { if(ctx.view !== 'home' || !document.getElementById('sehir') || ustaAktif()) return; const K = sKayit();
+  S_BINA.forEach((x, i) => { if(!K.gor[i] && sBinaDurum(i).durum === 'bitti'){ K.gor[i] = 1; save(); toast(`🏢 <b>${BINA_BILGI[x[2]].ad}</b> bitti! ${BINA_BILGI[x[2]].is}`); } }); });
 
+/* ---------- çanta ---------- */
+EXTRA.scanta = () => {
+  const parca = (typeof PARCA !== 'undefined' ? PARCA : []).map(p => { const v = parcaAcik(p); return `<div class="rafK ${v ? '' : 'yok'}" title="${esc(p.ad)}">${v ? p.img() : '<span class="rafS">❔</span>'}<b>${v ? esc(p.ad) : '???'}</b></div>`; }).join('');
+  const arac = HARITALAR.map(h => { const v = ustaAktif() || (S.garaj || {})[h.arac]; return `<div class="rafK ${v ? '' : 'yok'}">${v && typeof aracSVG === 'function' ? aracSVG(h.arac) : '<span class="rafS">🚧</span>'}<b>${v ? esc(h.aracAd) : esc(h.ad) + ' bitince'}</b></div>`; }).join('');
+  const bina = S_BINA.map((x, i) => { const v = sBinaDurum(i).durum === 'bitti'; return `<div class="rafK ${v ? '' : 'yok'}"><img src="${SEHIR_IMG[x[2] + '-5']}" alt=""><b>${BINA_BILGI[x[2]].ad}</b></div>`; }).join('');
+  sheet('🎒 Çantam ve atölye rafım', `<div class="sCuzdan">${SCOIN} <b>${sPara()}</b> <small>Her görev +30 · harita sınavı +100 · arıza çözmek +40 · harita bitirmek +50</small></div>
+    <h3 class="rafB">🧩 Parçalar</h3><div class="raf">${parca}</div>
+    <h3 class="rafB">🚜 Garajım</h3><div class="raf">${arac}</div>
+    <h3 class="rafB">🏢 Kurduğum binalar</h3><div class="raf">${bina}</div>`); };
 /* ---------- kaydır / yakınlaştır ---------- */
 const SK = {x:null, y:0, z:0.62, drag:null, surukle:false, pinch:null};
 function sUygula(){ const d = document.getElementById('sDunya'); if(d) d.style.transform = `translate(${SK.x}px,${SK.y}px) scale(${SK.z})`; }
@@ -5253,7 +5308,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .sZoom button{width:48px;height:48px;border-radius:14px;border:3px solid #17262B;background:#fff;font-size:24px;font-weight:900;box-shadow:0 4px 0 #17262B}
 .sSira{position:absolute;left:50%;bottom:16px;transform:translateX(-50%);z-index:1000;border:3px solid #17262B;background:#2E9E5B;color:#fff;font-weight:900;font-size:19px;border-radius:999px;padding:12px 26px;box-shadow:0 6px 0 #1d6b3c;white-space:nowrap;max-width:calc(100% - 24px);overflow:hidden;text-overflow:ellipsis;cursor:pointer}
 .sSira.bitti{background:#F2B705;color:#17262B;box-shadow:0 6px 0 #c98200}
-.sAsamalar{display:flex;gap:4px;justify-content:center;margin:6px 0}.sAsamalar img{width:19%;max-width:80px;opacity:.3;filter:grayscale(1)}.sAsamalar img.ok{opacity:1;filter:none}
+.scoin{display:inline-block;width:.95em;height:.95em;border-radius:50%;background:radial-gradient(circle at 35% 35%,#FFE27A,#F2B705 60%,#C98200);border:2px solid #8a5a00;vertical-align:-.12em;box-sizing:border-box}.sPara{border:0;background:#FFF3C4;border-radius:999px;padding:1px 10px;font:inherit;font-weight:900;cursor:pointer}.sHayal{filter:grayscale(1) opacity(.35)}.sSart{display:grid;gap:6px;margin:8px 0}.sSart div{background:#f3f5f4;border-radius:12px;padding:8px 12px}.sSart div.ok{background:#e3f6e9}.sSart small{color:#566}.sCuzdan{background:#FFF3C4;border:2px solid #17262B;border-radius:14px;padding:10px 14px;font-size:22px}.sCuzdan small{display:block;font-size:13px;color:#566}.rafB{margin:14px 0 6px}.raf{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;padding:10px;border-radius:12px;background:linear-gradient(#e9d3ad 0 82%,#b98a4f 82%);}.rafK{display:flex;flex-direction:column;align-items:center;gap:3px;background:#fff;border-radius:10px;padding:6px;font-size:12px;text-align:center}.rafK svg,.rafK img{width:100%;height:64px;object-fit:contain}.rafK.yok{opacity:.45}.rafS{font-size:36px;height:64px;display:flex;align-items:center}html.gece .sSart div,html.gece .rafK{background:#22343a;color:#fff}html.gece .sCuzdan,html.gece .scoin{display:inline-block;width:.95em;height:.95em;border-radius:50%;background:radial-gradient(circle at 35% 35%,#FFE27A,#F2B705 60%,#C98200);border:2px solid #8a5a00;vertical-align:-.12em;box-sizing:border-box}.sPara{background:#3a3420;color:#fff}.sAsamalar{display:flex;gap:4px;justify-content:center;margin:6px 0}.sAsamalar img{width:19%;max-width:80px;opacity:.3;filter:grayscale(1)}.sAsamalar img.ok{opacity:1;filter:none}
 html.gece .sRbtn,html.gece .sZoom button,html.gece .sAd{background:#1b2a2e;color:#fff;border-color:#4c6a70}
 @media (max-width:700px) and (orientation:portrait){
  .sRail{left:0;right:0;top:auto;bottom:0;transform:none;flex-direction:row;overflow-x:auto;gap:6px;padding:8px;background:rgba(255,255,255,.92);border-top:3px solid #17262B;scrollbar-width:none}
@@ -5264,7 +5319,6 @@ html.gece .sRbtn,html.gece .sZoom button,html.gece .sAd{background:#1b2a2e;color
 }
 @media (max-height:480px){.sRail{gap:4px}.sRbtn{min-height:44px;width:64px;font-size:20px}.sRbtn b{font-size:10px}.sSira{font-size:15px;padding:8px 18px;bottom:8px}.sZoom{bottom:60px}}
 </style>`);
-
 </script>
 <script>
 /* =========================================================
