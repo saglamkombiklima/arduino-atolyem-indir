@@ -4313,7 +4313,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .yerIlerleme span{flex:1;height:10px;border-radius:6px;background:#dfe6e7}.yerIlerleme .ok{background:#2E9E5B}.yerIlerleme .now{background:var(--yellow)}
 html.gece .arsaKart{background:#1b2a2e;border-color:#2d4247;box-shadow:0 5px 0 #2d4247}
 </style>`);
-AFTER.push(()=>{ if(ctx.view!=='parent' || !S || S.usta || document.getElementById('arsaBilgi')) return; const t = document.querySelector('.top'); if(!t) return; const a = arsaBul(S.arsa), d = DUZEYLER.find(x=>x.k===S.duzey); t.insertAdjacentHTML('afterend', `<div class="panel" id="arsaBilgi" style="margin:10px auto;max-width:1100px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="ae">${S.arsa?a.e:'🏗️'}</span><div><b>${esc(S.name)}: ${S.arsa?a.ad+' mühendisi':'arsa seçilmedi'}</b><br><small>Düzey: ${d?d.e+' '+d.ad:'—'}${S.duzeyTest&&S.duzeyTest.toplam?' · yerleştirme '+S.duzeyTest.dogru+'/'+S.duzeyTest.toplam:''}</small></div><span class="grow"></span><button class="alt" data-act="arsadegis">🏗️ Arsayı değiştir</button></div>`); });
+AFTER.push(()=>{ if(ctx.view!=='parent' || !S || document.getElementById('arsaBilgi')) return; const t = document.querySelector('.top'); if(!t) return; const a = arsaBul(S.arsa), d = DUZEYLER.find(x=>x.k===S.duzey); t.insertAdjacentHTML('afterend', `<div class="panel" id="arsaBilgi" style="margin:10px auto;max-width:1100px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="ae">${S.arsa?a.e:'🏗️'}</span><div><b>${esc(S.name)}: ${S.arsa?a.ad+' mühendisi':'arsa seçilmedi'}</b><br><small>Düzey: ${d?d.e+' '+d.ad:'—'}${S.duzeyTest&&S.duzeyTest.toplam?' · yerleştirme '+S.duzeyTest.dogru+'/'+S.duzeyTest.toplam:''}</small></div><span class="grow"></span><button class="alt" data-act="arsadegis">🏗️ Arsayı değiştir</button></div>`); });
 
 </script>
 <script>
@@ -4594,7 +4594,7 @@ function arsaHikaye(id){ const s = ARSA_SOZ[S && S.arsa], h = HIKAYE[id]; if(!s 
 
 /* projede arsaya göre iş emri şeridi */
 AFTER.push(()=>{
-  if(ctx.view!=='proj' || !S || !S.arsa || S.usta || document.getElementById('isEmri')) return;
+  if(ctx.view!=='proj' || !S || !S.arsa || document.getElementById('isEmri')) return;
   const a = arsaBul(S.arsa), Y = arsaYapilari(), n = kurulanYapi(), y = Y[n], t = document.querySelector('.top'); if(!t) return;
   const hk = arsaHikaye(ctx.id);
   t.insertAdjacentHTML('afterend', `<div class="isEmri" id="isEmri">👷 <b>${a.e} ${esc(a.ad)} iş emri:</b> ${hk ? esc(hk) + '<br>' : ''}${y ? `bu işi bitir, arsana <b>${y[0]} ${esc(y[1])}</b> kurulsun! <small>(${Math.max(0, YAPI_ESIK[n]-bitenDurak())} durak kaldı)</small>` : 'arsan tamamlandı, şimdi ustalık zamanı!'}</div>`);
@@ -4634,7 +4634,7 @@ function sertifikaSVG(i){
 EXTRA.sertifika = t => { const i = +t.dataset.i; sheet('📜 Sertifika', `${sertifikaSVG(i)}<p class="say">Ekran görüntüsünü alıp yazdırabilir ya da aileyle paylaşabilirsiniz.</p>`); };
 EXTRA.albumkod = t => { const id = t.dataset.id, p = P[id], k = ((S.prog||{})[id]||{}).code || p.code || ''; sheet(p.emoji+' '+p.title, `<pre class="code">${esc(k)}</pre>`); };
 AFTER.push(()=>{
-  if(ctx.view!=='parent' || !S || S.usta || document.getElementById('sertAlbum')) return;
+  if(ctx.view!=='parent' || !S || document.getElementById('sertAlbum')) return;
   const yer = document.getElementById('arsaBilgi') || document.querySelector('.panel'); if(!yer) return;
   const ser = HARITALAR.map((H,i)=>S.done['s'+(i+1)] ? `<button class="alt" data-act="sertifika" data-i="${i}">📜 ${H.emoji} Harita ${i+1}</button>` : '').join('');
   const pr = Object.keys(P).filter(id=>S.done[id]);
@@ -4706,6 +4706,30 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .kbas{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.kbas small{color:var(--soft)}.kdur{font-weight:800}.kcevap{background:#eef6ff;border-radius:10px;padding:8px}
 html.gece .knot{background:#1b2a2e;border-color:#2d4247}html.gece .knot.bitti{background:#163525}html.gece .kcevap{background:#1d3350}html.gece .kurucu textarea{background:#1b2a2e;color:#fff;border-color:#2d4247}
 </style>`);
+
+/* ---------- kurucu girişi: profil oluşturmadan, doğrudan şifreyle ----------
+   1) "Yeni kullanıcı" ad kutusuna şifre yazılıp Oluştur'a basılırsa profil oluşmaz, kurucu hesabı açılır.
+   2) Üstteki "Arduino Atölyem" yazısına 5 kez hızlı dokununca gizli şifre kutusu açılır.
+   Hiçbir ekranda görünür bir giriş düğmesi yoktur. */
+function ustaGir(pw){
+  sheet('🔑', '<input id="hkIn" type="hidden"><div id="hkMsg"></div>'); document.getElementById('hkIn').value = pw;
+  EXTRA.hediyegir();
+}
+{ const _ko = EXTRA.kimolustur; EXTRA.kimolustur = (...a) => { const i = document.getElementById('yeniAd'); if(i && ustaMi(i.value)){ const pw = i.value; i.value = ''; if(ustaAktif()) return toast('🔑 Kurucu hesabı zaten açık'); return ustaGir(pw); } return _ko(...a); }; }
+let baslikSay = 0, baslikZaman = 0;
+document.addEventListener('click', e => {
+  if(!e.target.closest || !e.target.closest('.top h1')) return;
+  const t = Date.now(); baslikSay = t - baslikZaman < 1500 ? baslikSay + 1 : 1; baslikZaman = t;
+  if(baslikSay >= 5){ baslikSay = 0; if(ustaAktif()) return toast('🔑 Kurucu hesabı açık');
+    sheet('🔑 Giriş', '<input class="txt" id="ugSifre" type="password" autocomplete="off" maxlength="40"><div id="ugMsg"></div><div class="row"><button class="go" data-act="ustagiris">Gir</button></div>');
+    setTimeout(()=>{ const i = document.getElementById('ugSifre'); i && i.focus(); }, 100); }
+});
+EXTRA.ustagiris = () => { const i = document.getElementById('ugSifre'), v = i ? i.value : '';
+  if(!ustaMi(v)){ const m = document.getElementById('ugMsg'); if(m) m.innerHTML = '<div class="msg bad">Olmadı.</div>'; if(i) i.value = ''; return; }
+  ustaGir(v); };
+document.addEventListener('keydown', e => { if(e.key === 'Enter' && e.target && e.target.id === 'ugSifre') EXTRA.ustagiris(); });
+/* kurucu hesabı da bir arsayla gelsin ki Arsam ve iş emirleri denenebilsin (Ayarlar → Arsayı değiştir) */
+AFTER.push(()=>{ if(ustaAktif() && S && !S.arsa){ S.arsa = 'stadyum'; S.duzey = 'usta'; S.arsaGor = 99; save(); setTimeout(render, 0); } });
 
 </script>
 <script>
