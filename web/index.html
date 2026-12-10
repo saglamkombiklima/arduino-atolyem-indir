@@ -4791,6 +4791,24 @@ html.gece #sensPop{background:#1b2a2e;color:#fff;border-color:#4c6a70}
 .kurucu .row{margin:10px 0 18px}
 </style>`);
 
+/* ---------- kurucu notları 16–17: Ctrl+Z geri al, Delete ile seçili parçayı sil ---------- */
+const GERI = {yigin:[], son:null, pid:null};
+const masaKopya = () => JSON.stringify(masaData());
+{ const _sv = save; save = function(){ if(ctx.view==='masa' && S){ const su = masaKopya(); if(GERI.pid !== S.id){ GERI.yigin = []; GERI.pid = S.id; } else if(GERI.son && GERI.son !== su){ GERI.yigin.push(GERI.son); if(GERI.yigin.length > 60) GERI.yigin.shift(); } GERI.son = su; } return _sv.apply(this, arguments); }; }
+AFTER.push(()=>{ if(ctx.view==='masa' && S && (GERI.pid !== S.id || !GERI.son)){ GERI.pid = S.id; GERI.yigin = []; GERI.son = masaKopya(); } });
+function masaGeriAl(){
+  const onceki = GERI.yigin.pop(); if(!onceki){ masaBilgi('↩️ Geri alınacak bir şey yok'); return; }
+  S.masa = JSON.parse(onceki); GERI.son = onceki; ctx.sel = null; ctx.pend = null; saveG(); if(SIM && SIM.running && window.simStop) simStop(SIM); render(); masaBilgi('↩️ Geri alındı');
+}
+EXTRA.mgeri = () => masaGeriAl();
+document.addEventListener('keydown', e=>{
+  if(ctx.view!=='masa') return; const yazi = e.target.closest && e.target.closest('input,textarea,[contenteditable],.CodeMirror,#kodAlan');
+  if((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase()==='z' && !yazi){ e.preventDefault(); masaGeriAl(); return; }
+  if((e.key==='Delete' || e.key==='Backspace') && !yazi && ctx.sel){ e.preventDefault(); EXTRA.msecsil(); }
+});
+// araç çubuğuna "Geri al" düğmesi (dokunmatik için)
+AFTER.push(()=>{ if(ctx.view!=='masa' || document.querySelector('[data-act=mgeri]')) return; const s = document.querySelector('[data-act=mtool][data-k=sil]'); if(s) s.insertAdjacentHTML('afterend', '<button class="tbtn" data-act="mgeri" title="Geri al (Ctrl+Z)"><span>↩️</span>Geri al</button>'); });
+
 </script>
 <script>
 /* =========================================================
