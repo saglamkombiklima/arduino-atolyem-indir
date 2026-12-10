@@ -5169,7 +5169,9 @@ function sehirView(){
     if(d.durum === 'kilit' || d.durum === 'hazir'){ h += kare(gx, gy, 'kilitli', d.durum === 'hazir' ? 'sirada' : '', `data-act="sbina" data-i="${bi}"`);
       const ilk = d.eksik && d.eksik.find(e => e.t !== 'mesgul');
       et += d.durum === 'hazir' ? `<div class="sEtiket sira" style="left:${x}px;top:${y - 70}px">🏗️ ${BINA_BILGI[b].ad} kurulabilir!</div>` : `<div class="sEtiket kilit" style="left:${x}px;top:${y - 70}px">🔒 ${ilk ? ilk.y : BINA_BILGI[b].ad}</div>`; continue; }
-    h += kare(gx, gy, `${b}-${d.asama}`, d.durum === 'insaat' ? 'insaat' : d.durum === 'sirada' ? 'sirada' : 'bitti', `data-act="sbina" data-i="${bi}"`);
+    const so = sSorun(bi);
+    h += kare(gx, gy, `${b}-${d.asama}`, d.durum === 'insaat' ? 'insaat' : so != null ? 'bitti arizali' : 'bitti', `data-act="${so != null ? 'ssorun' : 'sbina'}" data-i="${bi}"`);
+    if(so != null) et += `<div class="sEtiket sorun" style="left:${x}px;top:${y - 175}px">⚠️ ${S_SORUN[b]}</div><div class="sDuman" style="left:${x - 10}px;top:${y - 150}px">💥</div>`;
     if(d.durum === 'insaat') et += `<div class="sEtiket" style="left:${x}px;top:${y - 150}px">🚧 ${BINA_BILGI[b].ad} · ${d.kalan} durak</div><div class="sToz" style="left:${x - 30}px;top:${y - 20}px">💨</div><div class="sCekic" style="left:${x + 20}px;top:${y - 70}px">🔨</div>`;
 
   }
@@ -5177,10 +5179,10 @@ function sehirView(){
   const muh = `<div class="sMuh" id="sMuh" style="left:${mx}px;top:${my}px">${avatarSVG(S.avatar, {id:'sm'})}<span>⛑️</span></div>`;
   const u = sSiradaki(), lv = sLevel(), hi = Math.min(HARITALAR.length - 1, lv - 1), H = HARITALAR[hi];
   const xp = H ? H.duraklar.filter(durakBitti).length / H.duraklar.length : 1;
-  const sorun = typeof ARIZALAR !== 'undefined' ? ARIZALAR.length - (typeof arizaCozulen === 'function' ? arizaCozulen() : 0) : 0;
+  const sorun = S_BINA.filter((x, i) => sSorun(i) != null).length;
   const act = !u ? '' : !durakAcik(u) ? (typeof haritaOdemeli === 'function' && haritaOdemeli(haritaNo(u)) ? 'tamsurum' : 'lockmsg') : (typeof SINAV !== 'undefined' && SINAV[u]) ? 'sinavac' : (typeof OGREN !== 'undefined' && OGREN[u]) ? 'ogrenac' : 'open';
-  const rail = [['map','🗺️','Görevler'],['masa','🔧','Atölye'],['parcalar','🧩','Parçalar'],['fikirac','💡','Fikirler'],['bilgi','📚','Bilgi'],['scanta','🎒','Çanta'],['ariza','🚨','Sorunlar'],['arsam','🏗️','Arsam'],['sklasik','☰','Tümü']]
-    .filter(r => r[0] !== 'arsam' || (S && S.arsa)).map(([a, e, t]) => `<button class="sRbtn" data-act="${a}">${e}<b>${t}</b>${a === 'ariza' && sorun ? `<i>${sorun}</i>` : ''}</button>`).join('');
+  const rail = [['map','🗺️','Görevler'],['masa','🔧','Atölye'],['parcalar','🧩','Parçalar'],['fikirac','💡','Fikirler'],['bilgi','📚','Bilgi'],['scanta','🎒','Çanta'],['ssorun','🚨','Sorunlar'],['arsam','🏗️','Arsam'],['sklasik','☰','Tümü']]
+    .filter(r => r[0] !== 'arsam' || (S && S.arsa)).map(([a, e, t]) => `<button class="sRbtn" data-act="${a}">${e}<b>${t}</b>${a === 'ssorun' && sorun ? `<i>${sorun}</i>` : ''}</button>`).join('');
   return topBar(false) + `<div class="sehir ${sGece() ? 'gece' : ''}" id="sehir">
     <div class="sDunya" id="sDunya">${h}${et}${muh}<div id="sAraclar"></div></div>
     <div class="sUst"><span class="sAd">⭐ Level ${lv} · Mühendis ${esc(S.name || '')} · <button class="sPara" data-act="scanta">${SCOIN} ${sPara()}</button></span><span class="sXp"><i style="width:${Math.round(xp * 100)}%"></i></span></div>
@@ -5212,7 +5214,36 @@ EXTRA.sinsa = t => { const i = +t.dataset.i, d = sBinaDurum(i); if(d.durum !== '
   toast(`🏗️ Kazı başladı! ${S_INSA} görev bitir, <b>${BINA_BILGI[S_BINA[i][2]].ad}</b> kat kat yükselsin.`); };
 /* bina bitince bir kere kutla */
 AFTER.push(() => { if(ctx.view !== 'home' || !document.getElementById('sehir') || ustaAktif()) return; const K = sKayit();
-  S_BINA.forEach((x, i) => { if(!K.gor[i] && sBinaDurum(i).durum === 'bitti'){ K.gor[i] = 1; save(); toast(`🏢 <b>${BINA_BILGI[x[2]].ad}</b> bitti! ${BINA_BILGI[x[2]].is}`); } }); });
+  S_BINA.forEach((x, i) => { if(!K.gor[i] && sBinaDurum(i).durum === 'bitti'){ K.gor[i] = 1; K.bit = K.bit || {}; K.bit[i] = sIlerleme(); save(); toast(`🏢 <b>${BINA_BILGI[x[2]].ad}</b> bitti! ${BINA_BILGI[x[2]].is}`); } }); });
+
+/* ---------- şehirde sorun = kodda hata ----------
+   Bina bittikten 2 görev sonra o binanın arızası çıkar (bilgi.js ARIZALAR). Bina kırmızı yanıp söner.
+   Çocuk kodu okuyup hatayı bulunca bina yeniden çalışır (+40 🪙, arizaCozulen'den hesaplanır). */
+const S_ARIZA = {kirevi:0, kafe:1, villa:7, park:2, 'apart-balkon':4, okul:3, 'apart-cam':6, fabrika:5};
+const S_SORUN = {kirevi:'Kır evinin kapı lambası yanmıyor!', kafe:'Kafenin tabelası hiç sönmüyor!', villa:'Villanın bahçe lambaları çalışmıyor!', park:'Çeşme kendi kendine açılıyor!',
+  'apart-balkon':'Apartman kapı sayacı hep 1 gösteriyor!', okul:'Okulun ışıkları gündüz yanıyor!', 'apart-cam':'Asansör ekranı bir şey yazmıyor!', fabrika:'Fabrikanın kapak kolu garip davranıyor!'};
+function sSorun(i){
+  const b = S_BINA[i][2], ai = S_ARIZA[b]; if(ai == null || typeof ARIZALAR === 'undefined' || (S.ariza || {})[ai]) return null;
+  if(sBinaDurum(i).durum !== 'bitti') return null;
+  if(ustaAktif()) return ai;
+  const K = sKayit(), bit = (K.bit || {})[i]; return bit != null && sIlerleme() >= bit + 2 ? ai : null;
+}
+EXTRA.ssorun = t => {
+  const i = t && t.dataset && t.dataset.i != null ? +t.dataset.i : S_BINA.findIndex((x, k) => sSorun(k) != null);
+  if(i < 0){ sheet('🚨 Şehir sorunsuz', `<p class="say">Şu an bozuk bina yok. 👏 Binalar bittikçe bazen arıza çıkar; o zaman bina kırmızı yanıp söner.</p><div class="row"><button class="alt" data-act="ariza">🛠️ Arıza alıştırmaları</button></div>`); return; }
+  const b = S_BINA[i][2];
+  sheet(`🚨 ${BINA_BILGI[b].ad}: arıza!`, `<img src="${sImg(b + '-5')}" alt="" class="sBozukR" style="width:min(240px,64vw);display:block;margin:0 auto">
+    <p class="yk insaat">⚠️ ${S_SORUN[b]}</p><p>Mühendis, bu binanın kodunda bir hata var. Kodu oku, hatayı bul, bina yeniden çalışsın!</p>
+    <div class="row" style="justify-content:center"><button class="go" data-act="sonar" data-i="${i}">🔧 Kodu incele</button></div>`); };
+EXTRA.sonar = t => { const i = +t.dataset.i; closeSheet(); ctx = {view:'ariza', help:{}, ai:S_ARIZA[S_BINA[i][2]], sOnar:i}; render(); };
+EXTRA.stekrar = () => { ctx.acev = null; ctx.asira = null; render(); };
+{ const _v = VIEWS.ariza; VIEWS.ariza = () => { let h = _v(); if(ctx.sOnar == null) return h; const b = S_BINA[ctx.sOnar][2];
+  h = h.replace(/<small>[\s\S]*?<\/small>/, `<small>🏙️ ${esc(BINA_BILGI[b].ad)} binasından çağrı: ${esc(S_SORUN[b])}</small>`);
+  if(ctx.acev != null) h = h.replace(/<div class="row">[\s\S]*?<\/div>\s*<\/div>\s*$/, ctx.acev === 2 ? `<div class="row"><button class="go" data-act="ssehir">🏙️ Şehre dön</button></div></div>` : `<div class="row"><button class="go" data-act="stekrar">🔁 Tekrar dene</button><button class="alt" data-act="ssehir">🏙️ Şehre dön</button></div></div>`);
+  return h; }; }
+/* onarılınca bir kere kutla */
+AFTER.push(() => { if(ctx.view !== 'home' || !document.getElementById('sehir')) return; const K = sKayit(); K.onar = K.onar || {};
+  S_BINA.forEach((x, i) => { const ai = S_ARIZA[x[2]]; if(!K.onar[i] && (S.ariza || {})[ai] && sBinaDurum(i).durum === 'bitti' && K.gor[i]){ K.onar[i] = 1; save(); toast(`✅ <b>${BINA_BILGI[x[2]].ad}</b> yeniden çalışıyor! +40 ${SCOIN}`); } }); });
 
 /* ---------- çanta ---------- */
 EXTRA.scanta = () => {
@@ -5288,7 +5319,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .sKaro{position:absolute;width:384px;height:384px;max-width:none;pointer-events:none}
 .sKaro[data-act]{pointer-events:auto;cursor:pointer;-webkit-mask:radial-gradient(ellipse 46% 40% at 50% 58%,#000 98%,transparent 100%);mask:radial-gradient(ellipse 46% 40% at 50% 58%,#000 98%,transparent 100%)}
 .sKaro.insaat{animation:sTitre 2.4s ease-in-out infinite}@keyframes sTitre{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
-.sKaro.karanlik{filter:brightness(.5) saturate(.8)}.sKaro.sirada{filter:drop-shadow(0 0 10px #ffd000)}
+.sKaro.arizali{animation:sAriza 1s ease-in-out infinite}@keyframes sAriza{0%,100%{filter:none}50%{filter:drop-shadow(0 0 14px #ff2a2a) sepia(.4) saturate(2) hue-rotate(-20deg)}}.sEtiket.sorun{background:#E0352B;color:#fff;animation:sZip 1s ease-in-out infinite}.sDuman{position:absolute;z-index:899;font-size:30px;animation:sToz 1.2s ease-out infinite;pointer-events:none}.sBozukR{animation:sAriza 1s infinite}.sKaro.karanlik{filter:brightness(.5) saturate(.8)}.sKaro.sirada{filter:drop-shadow(0 0 10px #ffd000)}
 .sEtiket{position:absolute;transform:translate(-50%,-100%);z-index:900;background:#fff;border:2px solid #17262B;border-radius:999px;padding:3px 10px;font-weight:800;font-size:15px;color:#17262B;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,.25);pointer-events:none}
 .sEtiket.sira{background:#FFF3C4;animation:sZip 1.4s ease-in-out infinite}.sEtiket.kilit{background:#eef2f1;color:#566;font-size:13px}
 @keyframes sZip{50%{transform:translate(-50%,-112%)}}
