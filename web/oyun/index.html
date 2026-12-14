@@ -53,10 +53,19 @@ button.alt{background:#e4e9ee;color:#789;border:0;border-radius:14px;padding:10p
 /* telefon (sahip: yatay şart, dikeyde bozuluyor): dikeyde "yan çevir" ekranı, alçak yatay ekranda sıkı düzen */
 #donder{display:none;position:fixed;inset:0;z-index:100;background:linear-gradient(135deg,#16273f,#1d6b3d);color:#fff;flex-direction:column;align-items:center;justify-content:center;text-align:center;font-weight:800;font-size:22px;gap:14px;padding:20px}
 #donder b{font-size:72px;animation:don 1.8s ease-in-out infinite}@keyframes don{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}
-@media (orientation:portrait) and (max-width:900px){#donder{display:flex}}
+/* "yan çevir" ekranı kaldırıldı (sahip 15 Ara: dikeyde de oynanabilsin) */
 @media (max-height:520px){.r{font-size:13px;padding:3px 8px}#ust{top:4px;gap:4px}#alt{bottom:6px;gap:6px}#alt button{min-width:60px;padding:5px 10px;border-radius:14px}#alt button span{font-size:20px}#alt button small{font-size:11px}
   #pKutu{max-height:calc(100vh - 70px);width:min(340px,60vw)}#gorev{top:44px;padding:4px 8px}#arizaCip{top:44px}#rehber{width:220px!important;top:96px!important;max-height:calc(100vh - 150px)!important;font-size:12px}#yan{bottom:6px!important}#fps{display:none}}
 @media (max-width:640px){.r{font-size:14px;padding:5px 9px}#alt button{min-width:70px;padding:8px 10px}.insa{width:128px}}
+/* telefon dikey (sahip 15 Ara): üst çubuk sıkı, görev altında; alt düğmeler tek sıra; yan düğmeler ve Not üstte */
+@media (orientation:portrait) and (max-width:700px){
+  .r{font-size:13px;padding:3px 8px;gap:4px}#ust{top:4px;gap:4px;max-width:96vw}
+  #gorev{top:auto;bottom:150px;left:8px;max-width:60vw;padding:4px 8px}#arizaCip{top:auto;bottom:196px;left:8px}
+  #alt{bottom:8px;gap:4px;width:96vw;justify-content:space-between}#alt button{min-width:0;flex:1;padding:6px 4px;border-radius:14px;font-size:13px}#alt button span{font-size:22px}#alt button small{font-size:11px}
+  #yan{bottom:86px;left:8px;gap:6px}#yan button{transform:scale(.85);transform-origin:left bottom}
+  #bNot{bottom:86px!important;right:8px!important;font-size:15px!important;padding:8px 12px!important}
+  #fps{display:none}#pKutu{width:94vw!important;left:3vw!important;max-height:60vh}
+}
 </style></head><body>
 <div id="sahne"></div>
 <div id="donder"><b>📱</b>Telefonu yan çevir<small style="font-weight:500;font-size:15px;opacity:.85">AutoCity yatay ekranda oynanır</small></div>
