@@ -666,8 +666,12 @@ function wirePath(d,c,o={}){
 // Devre Masası zemini: 2 sıra (bant) blok; ray noktasında u:1 = blokların ÜSTÜNDEKİ ray, b:1 = alttaki bant.
 // Eski noktalar (u/b yok, y<=392) aynen eski anlamını korur.
 const MASA_BANT_DY = 340, RAIL_U = {'-':124, '+':104};
+// masada her delik masanın 20'lik nokta ızgarasındadır (x,y ≡ 10): raylar üstte +110 −130, altta −350 +370; alt yarı f–j 250..330
+const MRAIL_U = {'+':110, '-':130}, MRAIL_A = {'-':350, '+':370}, MROWS_B = [250,270,290,310,330];
 const bantOf = y => y >= 440 ? 1 : 0;
-function ptXY(p){ return p.k==='pin' ? PIN(p.n) : p.k==='rail' ? [p.x, (p.b?MASA_BANT_DY:0) + (p.u ? RAIL_U[p.s] : RAIL_Y[p.s])] : [p.x,p.y]; }
+const masaIzgaraMi = () => typeof masaZeminMi==='function' && masaZeminMi();
+function railY(p){ const m = masaIzgaraMi(); return (p.b?MASA_BANT_DY:0) + (p.u ? (m?MRAIL_U:RAIL_U)[p.s] : (m?MRAIL_A:RAIL_Y)[p.s]); }
+function ptXY(p){ return p.k==='pin' ? PIN(p.n) : p.k==='rail' ? [p.x, railY(p)] : [p.x,p.y]; }
 function netOf(p){
   if(p.k==='pin'){ const n=String(p.n); return n.startsWith('GND') ? 'GND' : 'P'+n; }
   if(p.k==='rail') return 'R'+p.s + (p.u?'u':'') + (p.b?'b':'');
@@ -1406,7 +1410,7 @@ function tahtaNoktalari(){
   const pts=[];
   if(!masaZeminMi()){ COLS.forEach(x=>{ ROWS_T.concat(ROWS_B).forEach(y=>pts.push({k:'hole',x,y})); pts.push({k:'rail',s:'-',x}); pts.push({k:'rail',s:'+',x}); }); return pts; }
   for(let b=0;b<MASA_BANT_SAY;b++){ const dy=b*MASA_BANT_DY, B=b?{b:1}:{};
-    MCOLS.forEach(x=>{ ROWS_T.concat(ROWS_B).forEach(y=>pts.push({k:'hole',x,y:y+dy})); ['-','+'].forEach(s=>{ pts.push({k:'rail',s,x,...B}); pts.push({k:'rail',s,x,u:1,...B}); }); }); }
+    MCOLS.forEach(x=>{ ROWS_T.concat(MROWS_B).forEach(y=>pts.push({k:'hole',x,y:y+dy})); ['-','+'].forEach(s=>{ pts.push({k:'rail',s,x,...B}); pts.push({k:'rail',s,x,u:1,...B}); }); }); }
   return pts;
 }
 function allPoints(){
@@ -1418,9 +1422,9 @@ function nearestPt(x,y){ let best=null, bd=14; allPoints().forEach(p=>{ const [p
 const ptName = p => {
   if(p.k==='pin') return String(p.n).startsWith('GND')?'GND':p.n+(typeof p.n==='number'?'. pin':'');
   if(p.k==='rail') return (p.u?'üstteki ':masaZeminMi()?'alttaki ':'') + (p.s==='-'?'mavi (−) ray':'kırmızı (+) ray');
-  const b = bantOf(p.y), harf = 'abcdefghij'[ROWS_T.concat(ROWS_B).indexOf(p.y - b*MASA_BANT_DY)];
-  if(!masaZeminMi()) return `sütun ${COLS.indexOf(p.x)+1}${harf}`;
-  const i = MCOLS.indexOf(p.x); return `${b*MASA_BLOK_SAY + blokOf(p.x) + 1}. blok, sütun ${i%MASA_BLOK+1}${harf}`;
+  if(!masaZeminMi()) return `sütun ${COLS.indexOf(p.x)+1}${'abcdefghij'[ROWS_T.concat(ROWS_B).indexOf(p.y)]}`;
+  const b = bantOf(p.y), y = p.y - b*MASA_BANT_DY, alt = y > 240;
+  return `${b?'alttaki ':''}${alt?'çizginin altı':'çizginin üstü'}, ${MCOLS.indexOf(p.x)+1}. sıra`;
 };
 function masaView(){
   const M = masaData(), tool = ctx.tool || 'sec';
@@ -1453,7 +1457,7 @@ AFTER.push(()=>{
 const OFS = t => t==='hc' ? 30 : ['pot','servo','dht'].includes(t) ? 20 : 10;
 const fits = pt => { const h = Object.values(legsOf(pt)).filter(q=>q.k==='hole');
   if(!masaZeminMi()) return h.every(q=>COLS.includes(q.x));
-  return h.every(q=>MCOLS.includes(q.x)) && new Set(h.map(q=>blokOf(q.x))).size<=1; };   // parça tek bloğa takılır
+  return h.every(q=>MCOLS.includes(q.x)); };
 function legHoles(pt){ return Object.values(legsOf(pt)).filter(p=>p.k==='hole').map(p=>p.x+':'+p.y); }
 function busy(holes, skip){ const M=masaData(); const used=new Set(); M.parts.forEach(p=>{ if(p.id!==skip) legHoles(p).forEach(h=>used.add(h)); }); return holes.some(h=>used.has(h)); }
 function masaTap(e){
@@ -3652,7 +3656,7 @@ function masaPos(){ const M = masaData(); M.pos = M.pos || {u:[0,0], b:[0,0]}; M
 { const _sc = sceneSVG; sceneSVG = function(L, st={}, o={}){
   if(!masaAcikMi() || o.upto!=null) return _sc(L, st, o);
   masaPos(); const [ux,uy] = MOFS.u, [bx,by] = MOFS.b, d = MD.s && MD.s.mode && MD.s.d ? MD.s.d : [0,0];
-  let body = DEFS() + `<g data-drag="u" transform="translate(${ux} ${uy})">${typeof kartCiz==='function' ? kartCiz(st) : dUNO(st)}</g><g transform="translate(${bx} ${by})">${dMasaBB()}</g>`;
+  let body = DEFS() + `<g transform="translate(${bx} ${by})">${masaNoktalar()}</g><g data-drag="u" transform="translate(${ux} ${uy})">${typeof kartCiz==='function' ? kartCiz(st) : dUNO(st)}</g><g transform="translate(${bx} ${by})">${dMasaBB()}</g>`;
   L.wires.forEach(w=>{ let h = wirePath(autoWire(w.a,w.b), w.c, {id:w.id, cls:o.sel===w.id?'selWire':''}); if(MD.s && MD.s.mode==='wire' && MD.s.wid===w.id) h = `<g class="tasiniyor" transform="translate(${d[0]} ${d[1]})">${h}</g>`; body += h; });
   L.parts.filter(p=>p.type!=='res').concat(L.parts.filter(p=>p.type==='res')).forEach(pt=>{
     let h = drawPart(pt, st); if(o.sel===pt.id) h = `<g class="selPart">${h}</g>`;
@@ -3665,29 +3669,32 @@ function masaPos(){ const M = masaData(); M.pos = M.pos || {u:[0,0], b:[0,0]}; M
   return `<svg viewBox="${masaVB()}" role="img" aria-label="Devre" class="scene">${body}</svg>`;
 }; }
 
-/* Masa = delikli tahta: ayrı breadboard yok. 2 bant × 4 blok (her blok 14 sütun, a–e / f–j);
-   her bandın ÜSTÜNDE ve ALTINDA yatay − ve + rayı, bant boyunca tek parça. */
+/* Masa = masanın kendisi delikli: breadboard yok, harf/numara yok. Yalnız + ve − ray çizgileri.
+   Delikler masanın 20'lik nokta ızgarası; çizgilerin üstündeki/altındaki noktalar raydır. */
 function dMasaBB(){
-  // delikler masanın kendi noktalarıyla aynı görünür (koyu kare yok); masanın arka plan noktaları bu alanda gizlenir
-  const hole = (x,y) => `<circle cx="${x}" cy="${y}" r="2.4" class="mdelik"/>`;
-  const x0 = MCOLS[0], x1 = MCOLS[MCOLS.length-1], harf = 'abcdefghij', sat = ROWS_T.concat(ROWS_B);
-  let s = `<rect x="${x0-30}" y="70" width="${x1-x0+60}" height="${MASA_BANT_SAY*MASA_BANT_DY}" class="mzemin"/>`;
+  const x0 = MCOLS[0], x1 = MCOLS[MCOLS.length-1];
+  let s = '';
   for(let b=0;b<MASA_BANT_SAY;b++){ const dy = b*MASA_BANT_DY;
-    for(let k=0;k<MASA_BLOK_SAY;k++){ const bx = x0 + k*MASA_BLOK*20;
-      // breadboard gövdesi yok: yalnız çizgiler (orta ayrım + bloklar arası kesik çizgi)
-      s += `<line x1="${bx-6}" y1="${248+dy}" x2="${bx+(MASA_BLOK-1)*20+6}" y2="${248+dy}" stroke="#b9bdb5" stroke-width="2" stroke-dasharray="6 4"/>`;
-      if(k) s += `<line x1="${bx-10}" y1="${84+dy}" x2="${bx-10}" y2="${410+dy}" stroke="#b9bdb5" stroke-width="2" stroke-dasharray="6 4"/>`;
-      for(let c=0;c<MASA_BLOK;c++){ const x = bx + c*20; if(c===0||(c+1)%5===0||c===MASA_BLOK-1) s += `<text x="${x}" y="${142+dy}" font-size="8" fill="#9aa09b" text-anchor="middle" font-family="JetBrains Mono">${c+1}</text>`; }
-      s += `<text x="${bx-2}" y="${76+dy}" font-size="10" fill="#8a8f8b" font-weight="800">${b*MASA_BLOK_SAY+k+1}. blok</text>`;
-    }
-    // raylar: üstte + (dış) ve − (iç), altta − (iç) ve + (dış)
-    [[94,'#E0352B'],[133,'#2463D1'],[362,'#2463D1'],[402,'#E0352B']].forEach(([y,c])=>s += `<line x1="${x0-12}" y1="${y+dy}" x2="${x1+12}" y2="${y+dy}" stroke="${c}" stroke-width="3"/>`);
-    [[RAIL_U['+'],'+','#E0352B'],[RAIL_U['-'],'−','#2463D1'],[RAIL_Y['-'],'−','#2463D1'],[RAIL_Y['+'],'+','#E0352B']].forEach(([y,t,c])=>{ s += `<text x="${x1+16}" y="${y+dy+5}" font-size="16" fill="${c}" font-weight="900">${t}</text><text x="${x0-24}" y="${y+dy+5}" font-size="16" fill="${c}" font-weight="900">${t}</text>`; });
-    MCOLS.forEach(x=>{ sat.forEach(y=>s += hole(x,y+dy)); [RAIL_U['+'],RAIL_U['-'],RAIL_Y['-'],RAIL_Y['+']].forEach(y=>s += hole(x,y+dy)); });
-    sat.forEach((y,i)=>s += `<text x="${x0-12}" y="${y+dy+3}" font-size="9" fill="#8a8f8b" text-anchor="middle">${harf[i]}</text>`);
+    [[MRAIL_U['+']-10,'#E0352B','+'],[MRAIL_U['-']+10,'#2463D1','−'],[MRAIL_A['-']-10,'#2463D1','−'],[MRAIL_A['+']+10,'#E0352B','+']].forEach(([y,c,t])=>{
+      s += `<line x1="${x0-10}" y1="${y+dy}" x2="${x1+10}" y2="${y+dy}" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`;
+      const ty = (t==='+' ? (y<200?y+10:y-10) : (y<200?y-10:y+10)) + dy + 5;
+      s += `<text x="${x0-26}" y="${ty}" font-size="16" fill="${c}" font-weight="900">${t}</text><text x="${x1+16}" y="${ty}" font-size="16" fill="${c}" font-weight="900">${t}</text>`;
+    });
   }
   return s;
 }
+/* masanın noktaları (delikler): SVG deseni, deliklerle birebir aynı yerde */
+const masaNoktalar = () => `<defs><pattern id="mNokta" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="2" fill="#bfc3ba"/></pattern></defs><rect x="-3010" y="-2010" width="7000" height="5000" fill="url(#mNokta)"/>`;
+/* eski masa kayıtları ve örnek devreler: alt yarı (262..342) masada 250..330'a oturur */
+const MESKI_B = {262:250, 282:270, 302:290, 322:310, 342:330};
+const mDelikCevir = q => q && q.k==='hole' && MESKI_B[q.y]!=null ? {...q, y:MESKI_B[q.y]} : q;
+function masaIzgaraCevir(L){
+  L.parts = L.parts.map(p=>p.type==='res' ? {...p, a:mDelikCevir(p.a), b:mDelikCevir(p.b)} : (MESKI_B[p.y]!=null ? {...p, y:MESKI_B[p.y]} : p));
+  L.wires = L.wires.map(w=>({...w, a:mDelikCevir(w.a), b:mDelikCevir(w.b)}));
+  return L;
+}
+{ const _md = masaData; masaData = function(){ const M = _md(); if(M.izgara!==2){ masaIzgaraCevir(M); M.izgara = 2; } return M; }; }
+{ const _pl = projLayout; projLayout = function(p){ const L = _pl(p); return masaZeminMi() ? masaIzgaraCevir(L) : L; }; }
 /* yakınlaştırma: ekran hep dolu kalır, yalnız masanın görünen kısmı değişir */
 const MV = {cx:400, cy:220};
 function masaVB(){ const z = ctx.zoom||1, w = 920/z, h = 500/z; return `${(MV.cx-w/2).toFixed(1)} ${(MV.cy-h/2).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`; }
@@ -3861,8 +3868,7 @@ html.gece .msec{background:#1b2a2e}
 .masa2 .mcode .ptitle{display:flex;align-items:center;gap:8px}
 .masa2 #masaCanvas{margin-top:6px}
 .masa2 #simScene .scene,.masa2 #simScene.zoomed .scene{height:calc(100vh - var(--ustH,52px) - 118px)!important;min-height:360px;width:100%!important;max-width:none}.masa2 #simScene,.masa2 #simScene.zoomed{overflow:hidden;max-height:none;border:0}
-.masa2 #masaCanvas .scene{touch-action:none;background-color:#f6f6f1;background-image:radial-gradient(#c9ccc4 2.2px,transparent 2.6px);background-size:20px 20px;border-radius:14px;cursor:grab}html.gece .masa2 #masaCanvas .scene{background-color:#e9e8df}
-.masa2 .mzemin{fill:#f6f6f1}html.gece .masa2 .mzemin{fill:#e9e8df}.masa2 .mdelik{fill:#b3b7ae}
+.masa2 #masaCanvas .scene{touch-action:none;background-color:#f6f6f1;border-radius:14px;cursor:grab}html.gece .masa2 #masaCanvas .scene{background-color:#e9e8df}
 .masa2 .simbox>.row [data-act=simgo],.masa2 .simbox>.row [data-act=simstop]{display:none}
 .masa2 .simbox>.row:not(:has(label)){display:none}
 .masa2 .mcode{display:none}
