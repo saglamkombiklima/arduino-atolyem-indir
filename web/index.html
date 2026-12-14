@@ -895,18 +895,23 @@ function solve(L, M){
   const legs = {}; L.parts.forEach(pt=>{ const lg=legsOf(pt); legs[pt.id]={}; Object.entries(lg).forEach(([r,p])=>{ const n=netOf(p); add(n); legs[pt.id][r]=n; }); });
   L.parts.forEach(pt=>{ if(pt.type==='btn' && M.press[pt.id]) u(legs[pt.id].l, legs[pt.id].r); });
   Object.keys(M.pins).forEach(p=>add('P'+p));
+  const SX = {L, M, legs, f, u, par, add, ek:{}};   // ek parçalar (parcalar2.js) için ortak bilgi
+  if(typeof SOLVE_BAG!=='undefined') SOLVE_BAG.forEach(h=>h(SX));
   // her kümenin seviyesi
   const lvl = {};
   const mark = (net, v) => { const r=f(net); lvl[r] = lvl[r] ? (lvl[r]===v ? v : 'X') : v; };
   mark('GND','L'); if(f('P5V')!==f('GND') || true) mark('P5V','H'); mark('P3V3','H');
   Object.entries(M.pins).forEach(([p,s])=>{ if(s.mode==='OUTPUT' && par['P'+p]) mark('P'+p, s.v ? 'H' : 'L'); });
   const L_ = n => lvl[f(n)];
+  SX.L_ = L_; SX.mark = mark;
+  if(typeof SOLVE_SEVIYE!=='undefined') SOLVE_SEVIYE.forEach(h=>h(SX));
   const res = L.parts.filter(p=>p.type==='res').map(p=>[f(legs[p.id].l), f(legs[p.id].r), p.ohm||220]);
   const viaRes = (n, v) => res.some(([a,b]) => (a===f(n) && L_(b)===v) || (b===f(n) && L_(a)===v));
   const resOhm = (n, v) => Math.min(...res.filter(([a,b]) => (a===f(n) && L_(b)===v) || (b===f(n) && L_(a)===v)).map(r=>r[2]));
   const out = {leds:{}, buz:{}, short:false, warn:[], read:{}, analog:{}, servo:{}, bright:{}, seg:{}};
   const powered = g => (L_(g.v)==='H') && (L_(g.g)==='L');
   const pinOn = net => Object.keys(M.pins).find(p=>par['P'+p] && f('P'+p)===f(net));
+  Object.assign(SX, {out, powered, pinOn, viaRes}); out.SX = SX; out.ek = SX.ek;
   Object.values(lvl).forEach(v=>{ if(v==='X') out.short=true; });
   L.parts.forEach(pt=>{
     const g = legs[pt.id];
@@ -933,6 +938,7 @@ function solve(L, M){
       out.seg[pt.id] = ortak ? 'abcdefg'.split('').filter(k=>L_(g[k])==='H' || viaRes(g[k],'H')).join('') : '';
       if(!ortak && 'abcdefg'.split('').some(k=>L_(g[k])==='H')) out.warn.push('🔢 7 segment yanmıyor: − bacağını GND\'ye bağla.');
     }
+    if(typeof SOLVE_PARCA!=='undefined') SOLVE_PARCA.forEach(h=>h(pt, g, SX));
     if(pt.type==='servo'){
       const pp = Object.keys(M.servoPins||{}).find(p=>par['P'+p] && f('P'+p)===f(g.s));
       if(pp!=null && powered(g)) out.servo[pt.id] = M.servoPins[pp];
@@ -947,6 +953,7 @@ function solve(L, M){
     const pot = L.parts.find(pt=>pt.type==='pot' && f(legs[pt.id].m)===r);
     if(pot){ const a=L_(legs[pot.id].l), b=L_(legs[pot.id].r); if(a==='H'&&b==='L') return Math.round(M.pot); if(a==='L'&&b==='H') return 1023-Math.round(M.pot); return 0; }
     if(ldr){ const other = f(legs[ldr.id].l)===r ? legs[ldr.id].r : legs[ldr.id].l; if(L_(other)==='H') return Math.round(M.light); if(L_(other)==='L') return 1023-Math.round(M.light); }
+    if(typeof SOLVE_ANALOG!=='undefined') for(const h of SOLVE_ANALOG){ const v = h(r, SX); if(v!=null) return v; }
     return 300 + Math.floor(Math.random()*400);
   };
   out.pulse = p => { const r=f('P'+p); const hc=L.parts.find(pt=>pt.type==='hc' && f(legs[pt.id].e)===r); if(!hc || !powered(legs[hc.id]) || !pinOn(legs[hc.id].t)) return 0; return Math.round(M.cm*58); };
@@ -1327,7 +1334,7 @@ const PARCA = [
    bacak:'a b c d e f g bacakları ayrı pinlere gider (ör. 2–8). − bacağı GND\'ye. Bu modülün içinde dirençler var.', ipucu:'3 yazmak için a, b, g, c, d çizgilerini yak: digitalWrite(a, HIGH) ...'},];
 /* ---------- parça açılması + görevler + seviye ---------- */
 // parça, projesinin "Ekranda dene" adımı geçilince (ya da proje bitince) açılır
-const parcaAcik = pc => ustaAktif() || !!S &&[].concat(pc.acan).some(u=>!!S.done[u] || !!(S.prog[u] && S.prog[u].simOk));
+const parcaAcik = pc => ustaAktif() || !!S && ([].concat(pc.acan||[]).some(u=>!!S.done[u] || !!(S.prog[u] && S.prog[u].simOk)) || (!!pc.bina && typeof sBinaBitti==='function' && sBinaBitti(pc.bina)));
 const bitti = id => () => !!S.done[id];
 const bas = k => () => !!(S.basari||{})[k];
 const GOREV = {
@@ -1366,7 +1373,7 @@ function parcalarView(){
   const n = PARCA.filter(parcaAcik).length, top = PARCA.reduce((s,pc)=>s+yildiz(pc),0), hep = PARCA.reduce((s,pc)=>s+gorevler(pc).length,0), u = unvan(top);
   const kart = pc => { const ok = parcaAcik(pc), y = yildiz(pc), gs = gorevler(pc).length;
     return `<button class="pcard ${ok?'':'lock'} ${ok&&y===gs?'tam':''}" data-act="parca" data-id="${pc.id}">${ok?`<span class="lvl">Sv ${Math.min(3,y+1)}</span>`:''}${pc.img()}<b>${ok?'':'🔒 '}${pc.ad}</b>
-      ${ok ? `<span class="stars">${'⭐'.repeat(y)}${'☆'.repeat(gs-y)}</span><span class="pbar"><i style="width:${(y/gs*100).toFixed(0)}%"></i></span><small>${y===gs?'Ustalaştın! 🏆':`${y} / ${gs} görev`}</small>` : `<small>${unitName([].concat(pc.acan)[0])} projesinde açılır</small>`}</button>`; };
+      ${ok ? `<span class="stars">${'⭐'.repeat(y)}${'☆'.repeat(gs-y)}</span><span class="pbar"><i style="width:${gs?(y/gs*100).toFixed(0):0}%"></i></span><small>${!gs?'🆕 Masada dene!':y===gs?'Ustalaştın! 🏆':`${y} / ${gs} görev`}</small>` : (pc.bina ? `<small>🏙️ ${BINA_BILGI[pc.bina].ad} bitince açılır</small>` : `<small>${unitName([].concat(pc.acan)[0])} projesinde açılır</small>`)}</button>`; };
   return topBar('home') + `<div class="home">
     <p class="hello">Parçalarım 🧰</p>
     <div class="rank"><div><b>${u.ad}</b><small>${top} / ${hep} görev · ${n} / ${PARCA.length} parça</small></div><div class="rbar"><i style="width:${(u.oran*100).toFixed(0)}%"></i></div><small>${u.sonraki ? `${u.sonraki[1]} olmana <b>${u.kalan}</b> görev kaldı!` : 'En yüksek unvan senin! 👑'}</small></div>
@@ -1376,7 +1383,7 @@ function parcalarView(){
 }
 EXTRA.parca = t => {
   const pc = PARCA.find(x=>x.id===t.dataset.id); if(!pc) return;
-  if(!parcaAcik(pc)) return sheet('🔒 '+pc.ad, `<div class="pbig">${pc.img()}</div><p>${pc.ne}</p><p><b>${unitName([].concat(pc.acan)[0])}</b> projesinde "Ekranda dene" adımını geçince kazanırsın. 🎁</p>`);
+  if(!parcaAcik(pc)) return sheet('🔒 '+pc.ad, `<div class="pbig">${pc.img()}</div><p>${pc.ne}</p>${pc.bina ? `<p>Şehirde <b>${BINA_BILGI[pc.bina].ad}</b> binası bitince kazanırsın. 🏙️</p>` : `<p><b>${unitName([].concat(pc.acan)[0])}</b> projesinde "Ekranda dene" adımını geçince kazanırsın. 🎁</p>`}`);
   const gs = gorevler(pc);
   sheet('🧩 '+pc.ad, `<div class="pbig">${pc.img()}</div><p><b>Ne işe yarar?</b> ${pc.ne}</p><p><b>Nasıl bağlanır?</b> ${pc.bacak}</p><p>💡 ${pc.ipucu}</p>
     <p class="stepHead" style="font-size:20px">🎯 Görevler ${'⭐'.repeat(yildiz(pc))}</p><ul class="gorevler">${gs.map(g=>`<li class="${g[1]()?'ok':''}">${g[1]()?'✅':'⬜'} ${g[0]} <small>→ ${g[2]}</small></li>`).join('')}</ul>`);
@@ -1486,7 +1493,7 @@ AFTER.push(()=>{
   simAttach(M, ()=>document.getElementById('masacode').value, masaBasari);
   SIM.sceneOpts = masaOpts; masaRedraw(); zoomUygula();
 });
-const OFS = t => t==='seg7' ? 70 : t==='hc' ? 30 : ['pot','servo','dht'].includes(t) ? 20 : 10;
+const OFS = t => (typeof OFS_EK!=='undefined' && OFS_EK[t]!=null) ? OFS_EK[t] : t==='seg7' ? 70 : t==='hc' ? 30 : ['pot','servo','dht'].includes(t) ? 20 : 10;
 const fits = pt => { const h = Object.values(legsOf(pt)).filter(q=>q.k==='hole');
   if(!masaZeminMi()) return h.every(q=>COLS.includes(q.x));
   return h.every(q=>masaDelikMi(q.x, q.y)); };
@@ -1515,7 +1522,7 @@ function masaTap(e){
     return true;
   }
   const h = nearestPt(sp.x, sp.y); if(!h){ say('Bir deliğe ya da pine daha yakın dokun.'); return true; }
-  if(['led','btn','buz','ldr','pot','servo','hc','dht','seg7'].includes(tool)){
+  if(['led','btn','buz','ldr','pot','servo','hc','dht','seg7'].includes(tool) || (typeof OFS_EK!=='undefined' && OFS_EK[tool]!=null)){
     if(h.k!=='hole') { say('Bu parça masadaki deliklere takılır (çizgilerin arasına).'); return true; }
     const p = {id:'m'+(M.nid++), type:tool, x:h.x+OFS(tool), y:h.y, color:ctx.ledc||'#E0352B'};
     if(!fits(p)){ M.nid--; say('Sağında yeterli boş sütun yok, biraz sola tak.'); return true; }
@@ -5213,6 +5220,574 @@ html.gece .sRbtn,html.gece .sZoom button,html.gece .sAd{background:#1b2a2e;color
 }
 @media (max-height:480px){.sRail{gap:4px}.sRbtn{min-height:44px;width:64px;font-size:20px}.sRbtn b{font-size:10px}.sSira{font-size:15px;padding:8px 18px;bottom:8px}.sZoom{bottom:60px}}
 </style>`);
+</script>
+<script>
+/* =========================================================
+   YENİ PARÇALAR (şehir zinciri): LCD, tuş takımı, PIR, RFID, röle, DC motor,
+   gaz, toprak nemi, yağmur, ses sensörü, joystick + ESP32 (kart).
+   Her parça zincirde bir ÖNCEKİ bina bitince açılır (pc.bina).
+   Her binanın kartında "🔧 Masada kur": hazır devre + kod masaya gelir.
+   ========================================================= */
+
+/* ---------- açılma: bina bitti mi? (özyinelemesiz, hızlı) ---------- */
+function sBinaBitti(id){
+  if(typeof S_BINA==='undefined' || !S) return false;
+  if(ustaAktif()) return true;
+  const i = S_BINA.findIndex(x=>x[2]===id); if(i<0) return false;
+  const K = sKayit(); return K.bas[i] != null && (sIlerleme() - K.bas[i]) / S_INSA >= 1;
+}
+
+/* ---------- çizimler (x = parçanın ortası, y = bacakların takıldığı sıra) ---------- */
+const P2_YAZI = (x, y, t, fs=7) => `<text x="${x}" y="${y}" font-size="${fs}" fill="#fff" text-anchor="middle" font-family="JetBrains Mono">${t}</text>`;
+const bacaklar = (xs, y, boy=16) => xs.map(lx=>leg(lx, y, lx, y-boy) + pinDot(lx, y)).join('');
+const xsOf = (x, n) => Array.from({length:n}, (_, i)=>x - (n-1)*10 + i*20);
+
+function dLCD(x, y, o={}){
+  let s = bacaklar(xsOf(x,4), y);
+  s += `<rect x="${x-112}" y="${y-112}" width="224" height="96" rx="6" fill="#1f7a3a" stroke="#145227" stroke-width="2"/>`;
+  s += `<rect x="${x-102}" y="${y-104}" width="204" height="66" rx="4" fill="#0d2a14"/>`;
+  s += `<rect x="${x-96}" y="${y-99}" width="192" height="56" rx="3" fill="${o.isik ? '#9fdc5a' : '#4f6b33'}"/>`;
+  const sat = o.yazi || ['', ''];
+  sat.forEach((t, r)=>{ for(let i=0;i<16;i++){ const ch = (t||'')[i]; if(ch && ch!==' ') s += `<text x="${x-90+i*11.6+5}" y="${y-77+r*24}" font-size="17" font-weight="700" fill="#10240b" text-anchor="middle" font-family="JetBrains Mono">${esc(ch)}</text>`; } });
+  s += P2_YAZI(x, y-20, 'GND VCC SDA SCL');
+  return s;
+}
+const KP_TUS = [['1','2','3','A'],['4','5','6','B'],['7','8','9','C'],['*','0','#','D']];
+function dKEYPAD(x, y, o={}){
+  let s = bacaklar(xsOf(x,8), y, 22);
+  s += `<rect x="${x-82}" y="${y-212}" width="164" height="190" rx="8" fill="#20252b" stroke="#0b0d10" stroke-width="2"/>`;
+  KP_TUS.forEach((row, r)=>row.forEach((k, c)=>{ const kx = x-74+c*38, ky = y-204+r*44, on = o.bas && o.bas[0]===r && o.bas[1]===c;
+    s += `<rect x="${kx}" y="${ky}" width="34" height="38" rx="6" fill="${on ? '#F2B705' : /[A-D]/.test(k) ? '#E0352B' : '#e9edf0'}" stroke="#0006"/>` + `<text x="${kx+17}" y="${ky+26}" font-size="18" font-weight="800" fill="${/[A-D]/.test(k)&&!on ? '#fff' : '#17262B'}" text-anchor="middle">${k}</text>`; }));
+  s += P2_YAZI(x, y-26, 'R1 R2 R3 R4 C1 C2 C3 C4', 6.5);
+  return s;
+}
+function dPIR(x, y, o={}){
+  let s = bacaklar(xsOf(x,3), y);
+  s += `<rect x="${x-40}" y="${y-48}" width="80" height="32" rx="4" fill="#1f7a3a" stroke="#145227"/>`;
+  if(o.hareket) s += `<circle cx="${x}" cy="${y-66}" r="44" fill="#F2B705" opacity=".35"/>`;
+  s += `<path d="M${x-32} ${y-48} A32 32 0 0 1 ${x+32} ${y-48} Z" fill="#f4f4f0" stroke="#c9ccc4" stroke-width="2"/>`;
+  [-16,0,16].forEach(d=>{ s += `<path d="M${x+d-6} ${y-50} Q${x+d} ${y-74} ${x+d+6} ${y-50}" fill="none" stroke="#dcdcd4" stroke-width="1.5"/>`; });
+  if(o.hareket) s += `<text x="${x+30}" y="${y-74}" font-size="22">🚶</text>`;
+  s += P2_YAZI(x, y-20, '+ OUT −');
+  return s;
+}
+function dRFID(x, y, o={}){
+  let s = bacaklar(xsOf(x,7), y);
+  s += `<rect x="${x-78}" y="${y-150}" width="156" height="134" rx="6" fill="#2463D1" stroke="#163f8f" stroke-width="2"/>`;
+  for(let i=0;i<4;i++) s += `<rect x="${x-58+i*8}" y="${y-140+i*8}" width="${116-i*16}" height="${76-i*16}" rx="10" fill="none" stroke="#e8c86a" stroke-width="2"/>`;
+  if(o.kart) s += `<g><rect x="${x-46}" y="${y-160}" width="92" height="58" rx="8" fill="#fff" stroke="#2E9E5B" stroke-width="4"/><text x="${x}" y="${y-124}" font-size="24" text-anchor="middle">💳</text></g>`;
+  s += P2_YAZI(x, y-22, 'SDA SCK MOSI MISO RST GND 3V3', 6.2);
+  return s;
+}
+function dROLE(x, y, o={}){
+  let s = bacaklar(xsOf(x,5), y);
+  s += `<rect x="${x-56}" y="${y-96}" width="112" height="80" rx="5" fill="#1d4f9c" stroke="#123a75" stroke-width="2"/>`;
+  s += `<rect x="${x-34}" y="${y-88}" width="52" height="48" rx="3" fill="#2a6ad6" stroke="#0f3a80"/><text x="${x-8}" y="${y-59}" font-size="11" font-weight="800" fill="#fff" text-anchor="middle">RÖLE</text>`;
+  s += `<circle cx="${x+38}" cy="${y-76}" r="6" fill="${o.on ? '#ff3b1f' : '#5a1a14'}"/>${o.on ? `<circle cx="${x+38}" cy="${y-76}" r="12" fill="#ff3b1f" opacity=".3"/>` : ''}`;
+  s += `<text x="${x+38}" y="${y-52}" font-size="9" font-weight="800" fill="#fff" text-anchor="middle">${o.on ? 'AÇIK' : 'KAPALI'}</text>`;
+  s += P2_YAZI(x, y-22, '+  −  IN COM NO', 6.8);
+  return s;
+}
+function dMOTOR(x, y, o={}){
+  let s = bacaklar(xsOf(x,2), y);
+  s += `<rect x="${x-30}" y="${y-62}" width="60" height="46" rx="6" fill="#F2B705" stroke="#b8860b" stroke-width="2"/><text x="${x}" y="${y-34}" font-size="10" font-weight="800" fill="#5b4300" text-anchor="middle">MOTOR</text>`;
+  const cx = x, cy = y-96, sinif = o.don > 0 ? 'mDon' : o.don < 0 ? 'mDonT' : '';
+  s += `<circle cx="${cx}" cy="${cy}" r="30" fill="#30363a" stroke="#111" stroke-width="2"/>`;
+  s += `<g class="${sinif}" style="transform-origin:${cx}px ${cy}px">` + [0,60,120].map(a=>`<rect x="${cx-3}" y="${cy-26}" width="6" height="52" rx="3" fill="#c9ced1" transform="rotate(${a} ${cx} ${cy})"/>`).join('') + `<circle cx="${cx}" cy="${cy}" r="7" fill="#F2B705"/></g>`;
+  if(o.don) s += `<text x="${cx+36}" y="${cy-18}" font-size="18">${o.don > 0 ? '↻' : '↺'}</text>`;
+  return s;
+}
+function dGAZ(x, y, o={}){
+  let s = bacaklar(xsOf(x,3), y);
+  s += `<rect x="${x-38}" y="${y-50}" width="76" height="34" rx="4" fill="#2463D1" stroke="#163f8f"/>`;
+  if(o.deger > 400) s += `<circle cx="${x}" cy="${y-78}" r="38" fill="#E0352B" opacity=".3"/>`;
+  s += `<circle cx="${x}" cy="${y-78}" r="27" fill="#8d969b" stroke="#5b6266" stroke-width="3"/>`;
+  for(let i=-2;i<=2;i++) for(let j=-2;j<=2;j++) if(i*i+j*j<6) s += `<circle cx="${x+i*8}" cy="${y-78+j*8}" r="2.2" fill="#3a3f41"/>`;
+  s += P2_YAZI(x, y-20, '+ AO −');
+  return s;
+}
+function dTOPRAK(x, y, o={}){
+  let s = bacaklar(xsOf(x,3), y);
+  s += `<rect x="${x-34}" y="${y-48}" width="68" height="32" rx="4" fill="#1f7a3a" stroke="#145227"/>`;
+  s += `<path d="M${x-24} ${y-48} L${x-24} ${y-138} L${x-12} ${y-150} L${x-6} ${y-138} L${x-6} ${y-48} Z M${x+6} ${y-48} L${x+6} ${y-138} L${x+12} ${y-150} L${x+24} ${y-138} L${x+24} ${y-48} Z" fill="#d9a62e" stroke="#9c7419"/>`;
+  if(o.deger != null && o.deger < 400) s += `<text x="${x+28}" y="${y-110}" font-size="20">💧</text>`;
+  if(o.deger != null && o.deger > 600) s += `<text x="${x+28}" y="${y-110}" font-size="20">🏜️</text>`;
+  s += P2_YAZI(x, y-20, '+ AO −');
+  return s;
+}
+function dYAGMUR(x, y, o={}){
+  let s = bacaklar(xsOf(x,3), y);
+  s += `<rect x="${x-30}" y="${y-46}" width="60" height="30" rx="4" fill="#E0352B" stroke="#8f1d16"/>`;
+  s += `<rect x="${x-50}" y="${y-122}" width="100" height="68" rx="4" fill="#E0352B" stroke="#8f1d16" stroke-width="2"/>`;
+  for(let i=0;i<6;i++) s += `<path d="M${x-42} ${y-114+i*11} L${x+42} ${y-114+i*11}" stroke="#f0c674" stroke-width="2"/>`;
+  if(o.deger > 500) s += [-30,-5,20].map((d,i)=>`<text x="${x+d}" y="${y-128-i*6}" font-size="16">💧</text>`).join('');
+  s += P2_YAZI(x, y-20, '+ AO −');
+  return s;
+}
+function dSES(x, y, o={}){
+  let s = bacaklar(xsOf(x,3), y);
+  s += `<rect x="${x-38}" y="${y-62}" width="76" height="46" rx="4" fill="#2463D1" stroke="#163f8f"/>`;
+  s += `<circle cx="${x}" cy="${y-84}" r="20" fill="#c9ced1" stroke="#7d868b" stroke-width="2"/><circle cx="${x}" cy="${y-84}" r="13" fill="#2b2f31"/>`;
+  if(o.deger > 500) s += `<path d="M${x+26} ${y-100} q10 16 0 32 M${x+36} ${y-108} q16 24 0 48" fill="none" stroke="#F2B705" stroke-width="4" stroke-linecap="round"/>`;
+  s += P2_YAZI(x, y-20, '+ AO −');
+  return s;
+}
+function dJOY(x, y, o={}){
+  let s = bacaklar(xsOf(x,5), y);
+  s += `<rect x="${x-54}" y="${y-124}" width="108" height="108" rx="8" fill="#22272b" stroke="#0b0d10" stroke-width="2"/>`;
+  s += `<circle cx="${x}" cy="${y-72}" r="38" fill="#5b6266"/>`;
+  const kx = x + ((o.jx==null?512:o.jx) - 512) / 512 * 18, ky = y - 72 - ((o.jy==null?512:o.jy) - 512) / 512 * 18;
+  s += `<circle cx="${kx}" cy="${ky}" r="24" fill="${o.sw ? '#F2B705' : '#17191b'}" stroke="#000" stroke-width="2"/><circle cx="${kx-7}" cy="${ky-7}" r="6" fill="#fff" opacity=".18"/>`;
+  s += P2_YAZI(x, y-22, 'GND +5V VRX VRY SW', 6.6);
+  return s;
+}
+
+/* ---------- parça tanımları ---------- */
+const P2 = {
+  lcd:      {n:4, roller:['g','v','sda','scl'], ciz:dLCD,   ad:'LCD ekran (I2C)', emoji:'📟', bina:'kavsak'},
+  keypad:   {n:8, roller:['r1','r2','r3','r4','c1','c2','c3','c4'], ciz:dKEYPAD, ad:'Tuş takımı (4x4)', emoji:'🔢', bina:'kavsak'},
+  pir:      {n:3, roller:['v','o','g'], ciz:dPIR,    ad:'PIR hareket sensörü', emoji:'🚶', bina:'okul'},
+  rfid:     {n:7, roller:['sda','sck','mosi','miso','rst','g','v'], ciz:dRFID, ad:'RFID kart okuyucu', emoji:'💳', bina:'okul'},
+  role:     {n:5, roller:['v','g','i','c','n'], ciz:dROLE,  ad:'Röle', emoji:'🔌', bina:'okul'},
+  toprak:   {n:3, roller:['v','a','g'], ciz:dTOPRAK, ad:'Toprak nem sensörü', emoji:'🌱', bina:'hastane'},
+  yagmur:   {n:3, roller:['v','a','g'], ciz:dYAGMUR, ad:'Yağmur sensörü', emoji:'🌧️', bina:'hastane'},
+  motor:    {n:2, roller:['a','b'], ciz:dMOTOR,  ad:'DC motor', emoji:'⚙️', bina:'sera'},
+  gaz:      {n:3, roller:['v','a','g'], ciz:dGAZ,    ad:'Gaz sensörü (MQ-2)', emoji:'💨', bina:'sera'},
+  ses:      {n:3, roller:['v','a','g'], ciz:dSES,    ad:'Ses sensörü', emoji:'🎤', bina:'fabrika'},
+  joystick: {n:5, roller:['g','v','x','y','s'], ciz:dJOY, ad:'Joystick', emoji:'🕹️', bina:'fabrika'},
+};
+const OFS_EK = Object.fromEntries(Object.entries(P2).map(([k,d])=>[k, (d.n-1)*10]));
+{ const _lo = legsOf; legsOf = function(pt){ const d = P2[pt.type]; if(!d) return _lo(pt); const xs = xsOf(pt.x, d.n); return Object.fromEntries(d.roller.map((r,i)=>[r, {k:'hole', x:xs[i], y:pt.y}])); }; }
+{ const _dp = drawPart; drawPart = function(pt, st={}){
+  const d = P2[pt.type]; if(!d) return _dp(pt, st);
+  const ek = st.ek || {}, sm = st.sm || {}, id = pt.id, calis = !!st.running;
+  const o = {};
+  if(pt.type==='lcd'){ o.isik = ek.lcd && ek.lcd[id]; o.yazi = o.isik ? sm.lcdYazi : null; }
+  if(pt.type==='keypad') o.bas = sm.tusGoster;
+  if(pt.type==='pir') o.hareket = calis && sm.hareket && ek.pir && ek.pir[id];
+  if(pt.type==='rfid') o.kart = sm.kartGoster && Date.now() - sm.kartGoster < 1500;
+  if(pt.type==='role') o.on = ek.role && ek.role[id];
+  if(pt.type==='motor') o.don = ek.motor ? ek.motor[id] || 0 : 0;
+  if(['gaz','toprak','yagmur','ses'].includes(pt.type) && calis) o.deger = sm[pt.type];
+  if(pt.type==='joystick'){ o.jx = sm.jx; o.jy = sm.jy; o.sw = sm.jsw; }
+  return d.ciz(pt.x, pt.y, o);
+}; }
+
+/* parça kütüphanesi + masa araçları */
+const P2_BILGI = {
+  lcd:      {ne:'2 satır, 16 harf yazabilen ekran. Skor, sıcaklık, mesaj gösterir.', bacak:'GND → −, VCC → +, SDA → A4, SCL → A5. Sadece 4 kablo (I2C).', ipucu:'lcd.setCursor(0,1) ikinci satırın başına gider.'},
+  keypad:   {ne:'16 tuşlu klavye. Şifre, sipariş, menü seçmek için.', bacak:'8 bacak: R1–R4 satırlar, C1–C4 sütunlar. Hepsi ayrı pinlere gider (ör. 9,8,7,6 ve 5,4,3,2).', ipucu:'kp.getKey() basılan tuşu verir, basılmadıysa boş döner.'},
+  pir:      {ne:'Önünde biri hareket edince OUT bacağı HIGH olur. Güvenlik ışıkları bununla çalışır.', bacak:'+ → 5V, OUT → bir pin, − → GND.', ipucu:'digitalRead(pin)==HIGH ise biri geçti.'},
+  rfid:     {ne:'Karta dokunmadan okur. Her kartın kendine özel numarası (UID) vardır.', bacak:'SDA → 10, SCK → 13, MOSI → 11, MISO → 12, RST → 9, GND → −, 3V3 → 3.3V.', ipucu:'Önce kartı okutup numarasını Seri monitörde gör, sonra koda yaz.'},
+  role:     {ne:'Elektrikli anahtar. Küçük bir pin sinyaliyle büyük bir devreyi (motor, lamba) açıp kapatır.', bacak:'+ → 5V, − → GND, IN → bir pin. COM ile NO arası, IN HIGH olunca birleşir.', ipucu:'Motoru doğrudan pine bağlama; röle ya da motor sürücü kullan.'},
+  toprak:   {ne:'Toprağın ne kadar kuru olduğunu ölçer. Kuru toprakta sayı büyür.', bacak:'+ → 5V, AO → A0, − → GND.', ipucu:'600\'den büyükse toprak kuru: sulama zamanı!'},
+  yagmur:   {ne:'Üstüne su damlayınca anlar. Yağmur arttıkça sayı büyür.', bacak:'+ → 5V, AO → bir analog pin, − → GND.', ipucu:'500\'den büyükse yağmur yağıyor.'},
+  motor:    {ne:'Elektrik verince sürekli döner. Bant, fan, tekerlek döndürür.', bacak:'İki bacak: biri +, diğeri −. Ters bağlarsan ters döner.', ipucu:'Arduino pini motoru zor çevirir: röleyle 5V\'tan besle.'},
+  gaz:      {ne:'Havada duman ya da gaz olunca sayı yükselir. Gaz alarmlarında kullanılır.', bacak:'+ → 5V, AO → A0, − → GND.', ipucu:'400\'ü geçerse alarm çal!'},
+  ses:      {ne:'Ortamdaki sesi dinler. Gürültü arttıkça sayı büyür.', bacak:'+ → 5V, AO → bir analog pin, − → GND.', ipucu:'El çırpınca sayı bir anda yükselir.'},
+  joystick: {ne:'Oyun kolu. X ve Y ekseni 0–1023 arası sayı verir, ortada 512. Basınca SW düğmesi çalışır.', bacak:'GND → −, +5V → +, VRX → A1, VRY → A2, SW → bir pin (INPUT_PULLUP).', ipucu:'Ortadayken X ve Y yaklaşık 512.'},
+};
+Object.entries(P2).forEach(([k,d])=>{
+  const b = P2_BILGI[k], kutu = {lcd:'-130 -130 260 140', keypad:'-90 -220 180 230', rfid:'-90 -170 180 180', role:'-70 -110 140 120', motor:'-50 -136 100 146', toprak:'-50 -160 100 170', yagmur:'-60 -140 120 150', joystick:'-62 -132 124 142'}[k] || '-50 -120 100 130';
+  PARCA.push({id:k, ad:d.ad, acan:[], bina:d.bina, img:()=>mini(kutu, d.ciz(0, 0, k==='lcd' ? {isik:true, yazi:['Merhaba!','Atolyem']} : k==='motor' ? {} : k==='role' ? {on:true} : {})), ne:b.ne, bacak:b.bacak, ipucu:b.ipucu});
+  ARACLAR.push([k, d.emoji, d.ad.replace(/ \(.*\)/,'')]); ARAC_PARCA[k] = k; MASA_PARCALAR.push(k); PAD[k] = d.ad;
+  ARAC_IPUCU[k] = `Bir deliğe dokun: ${d.ad} oraya takılır, ${d.n} bacağı sağa doğru sıralanır.`;
+});
+PARCA.push({id:'esp32', ad:'ESP32 (Wi-Fi kart)', acan:[], bina:'stadyum', img:()=>mini('30 50 300 260', dESP32({})),
+  ne:'Wi-Fi ve Bluetooth\'lu kart. Tabletle, telefonla konuşabilir.', bacak:'Devre Masası\'nda "Uno ▾" menüsünden ESP32 seç. Pin numaraları farklıdır (ör. 13 yerine 2).', ipucu:'WiFi.softAP("Us-1") kendi Wi-Fi ağını açar.'});
+
+/* kilitli araca dokununca: hangi bina bitince açılacağını söyle */
+{ const _mt = EXTRA.mtool; EXTRA.mtool = t => { const k = t.dataset.k, pc = PARCA.find(p=>p.id===ARAC_PARCA[k]);
+  if(pc && pc.bina && !aracAcik(k)) return sheet('🔒 '+pc.ad, `<div class="pbig">${pc.img()}</div><p>Bu parça şehirde <b>${esc(BINA_BILGI[pc.bina].ad)}</b> binası bitince açılır. 🏙️</p>`);
+  return _mt(t); }; }
+/* ESP32 kartı da uzay üssünden önce (stadyum bitince) açılır */
+{ const _ks = EXTRA.mkartsec; EXTRA.mkartsec = t => { const pc = PARCA.find(p=>p.id==='esp32');
+  if(t.dataset.k==='esp32' && !espMi() && !parcaAcik(pc)){ closeSheet(); return sheet('🔒 ESP32', `<div class="pbig">${pc.img()}</div><p>ESP32 kartı şehirde <b>Stadyum</b> bitince açılır. 🏙️</p>`); }
+  return _ks(t); }; }
+
+/* ---------- simülasyon ---------- */
+var SOLVE_BAG = [], SOLVE_SEVIYE = [], SOLVE_PARCA = [], SOLVE_ANALOG = [];   // sim.js solve() kancaları
+const p2Besli = (X, g) => X.f(g.v)===X.f('P5V') && X.f(g.g)===X.f('GND');
+SOLVE_BAG.push(X=>{
+  X.ek.role = {};
+  X.L.parts.forEach(pt=>{ const g = X.legs[pt.id];
+    if(pt.type==='role'){
+      const ri = X.f(g.i), girisH = ri===X.f('P5V') || Object.entries(X.M.pins).some(([p,s])=>s.mode==='OUTPUT' && s.v && X.par['P'+p] && X.f('P'+p)===ri);
+      if(p2Besli(X, g) && girisH){ X.u(g.c, g.n); X.ek.role[pt.id] = 1; }
+    }
+    if(pt.type==='joystick' && X.M.jsw) X.u(g.s, g.g);
+  });
+});
+SOLVE_SEVIYE.push(X=>{
+  X.ek.pir = {};
+  X.L.parts.forEach(pt=>{ if(pt.type!=='pir') return; const g = X.legs[pt.id];
+    if(X.L_(g.v)==='H' && X.L_(g.g)==='L'){ X.ek.pir[pt.id] = 1; X.mark(g.o, X.M.hareket ? 'H' : 'L'); } });
+});
+SOLVE_PARCA.push((pt, g, X)=>{
+  const ek = X.ek, L_ = X.L_;
+  if(pt.type==='motor'){
+    ek.motor = ek.motor || {}; const a = L_(g.a), b = L_(g.b);
+    const pin = X.pinOn(a==='H' ? g.a : g.b), pw = pin && X.M.pins[pin].pwm;
+    const hiz = pw==null ? 1 : pw/255;
+    ek.motor[pt.id] = a==='H' && b==='L' ? hiz : a==='L' && b==='H' ? -hiz : 0;
+    if(ek.motor[pt.id] && pin && !Object.values(X.ek.role||{}).length) X.out.warn.push('⚙️ Motor doğrudan pinden çalışıyor. Gerçekte pin motoru zor çevirir: röle ya da motor sürücü kullan.');
+  }
+  if(pt.type==='lcd'){
+    ek.lcd = ek.lcd || {};
+    const i2c = (X.f(g.sda)===X.f('PA4') || X.f(g.sda)===X.f('P21')) && (X.f(g.scl)===X.f('PA5') || X.f(g.scl)===X.f('P22'));
+    ek.lcd[pt.id] = X.powered(g) && i2c;
+    if(X.M.lcdKullan && !ek.lcd[pt.id]) X.out.warn.push(X.powered(g) ? '📟 LCD yazmıyor: SDA → A4, SCL → A5 bağla.' : '📟 LCD yanmıyor: VCC → 5V (+), GND → − bağla.');
+  }
+});
+const P2_ANALOG = ['gaz','toprak','yagmur','ses'];
+SOLVE_ANALOG.push((r, X)=>{
+  for(const pt of X.L.parts){ const g = X.legs[pt.id];
+    if(P2_ANALOG.includes(pt.type) && X.f(g.a)===r) return X.powered(g) ? Math.round(X.M[pt.type]) : 0;
+    if(pt.type==='joystick' && (X.f(g.x)===r || X.f(g.y)===r)) return X.powered(g) ? Math.round(X.f(g.x)===r ? X.M.jx : X.M.jy) : 0;
+  }
+  return null;
+});
+/* simülasyon başlangıç değerleri */
+{ const _sn = simNew; simNew = function(L, onDraw){ return Object.assign(_sn(L, onDraw), {gaz:120, toprak:300, yagmur:0, ses:80, jx:512, jy:512, jsw:false, hareket:false, tus:null, tusGoster:null, kart:null, kartGoster:0, lcdYazi:['',''], lcdKullan:false}); }; }
+{ const _ss = simState; simState = function(sm){ const st = _ss(sm); st.ek = sm.last && sm.last.ek; st.sm = sm; return st; }; }
+
+/* ---------- kütüphaneler: LiquidCrystal_I2C, Keypad, MFRC522, SPI, Wire, WiFi ---------- */
+API_FN.push('LiquidCrystal_I2C','Keypad','makeKeymap','MFRC522','SPI','Wire','WiFi','NO_KEY','WL_CONNECTED','HEX','DEC');
+{ const _ma = makeApi; makeApi = function(sm){
+  const api = _ma(sm), my = sm.token;
+  const chk = () => { if(!sm.running || sm.token!==my) throw 'DUR'; };
+  const coz = () => solve(sm.L, sm);
+  const pinAd = p => 'P' + String(p);
+  api.LiquidCrystal_I2C = class {
+    constructor(adr, sut=16, sat=2){ this.c = 0; this.r = 0; sm.lcdKullan = true; sm.lcdYazi = ['', '']; }
+    init(){ chk(); } begin(){ chk(); } backlight(){ chk(); simRedraw(sm); } noBacklight(){}
+    clear(){ chk(); sm.lcdYazi = ['', '']; this.c = 0; this.r = 0; simRedraw(sm); }
+    home(){ this.c = 0; this.r = 0; }
+    setCursor(c, r){ chk(); this.c = Math.max(0, Math.min(15, +c||0)); this.r = Math.max(0, Math.min(1, +r||0)); }
+    print(x){ chk(); let t = typeof x==='number' && !Number.isInteger(x) ? x.toFixed(2) : String(x);
+      t = t.replace(/[çÇ]/g,'c').replace(/[ğĞ]/g,'g').replace(/[ıİ]/g,'i').replace(/[öÖ]/g,'o').replace(/[şŞ]/g,'s').replace(/[üÜ]/g,'u');   // LCD'de Türkçe harf yok
+      const satir = (sm.lcdYazi[this.r] || '').padEnd(16, ' ').split('');
+      for(const ch of t){ if(this.c < 16) satir[this.c] = ch; this.c++; }
+      sm.lcdYazi[this.r] = satir.join(''); simRedraw(sm); }
+  };
+  api.makeKeymap = m => m;
+  api.NO_KEY = ''; api.HEX = 16; api.DEC = 10;
+  api.Keypad = class {
+    constructor(harita, satirPin, sutunPin){ this.h = harita; this.sp = satirPin; this.su = sutunPin; sm.keypadVar = true; }
+    getKey(){ chk(); const t = sm.tus; if(!t) return '';
+      sm.tus = null; const o = coz(), X = o.SX, kp = sm.L.parts.find(p=>p.type==='keypad');
+      if(!kp){ return ''; }
+      const g = X.legs[kp.id], bagli = this.sp.every((p,i)=>X.f(g['r'+(i+1)])===X.f(pinAd(p))) && this.su.every((p,i)=>X.f(g['c'+(i+1)])===X.f(pinAd(p)));
+      if(!bagli){ sm.uyariEk = '🔢 Tuş takımı okunmuyor: R1–R4 ve C1–C4 bacaklarını koddaki pinlere bağla.'; simRedraw(sm); return ''; }
+      sm.uyariEk = null; const k = (this.h[t[0]] || [])[t[1]]; return k==null ? '' : k; }
+    waitForKey(){ return this.getKey(); }
+  };
+  api.MFRC522 = class {
+    constructor(ss, rst){ this.ss = ss; this.uid = {size:0, uidByte:[]}; sm.rfidVar = true; }
+    PCD_Init(){ chk(); } PICC_HaltA(){} PCD_StopCrypto1(){}
+    _bagli(){ const o = coz(), X = o.SX, rf = sm.L.parts.find(p=>p.type==='rfid'); if(!rf) return false; const g = X.legs[rf.id];
+      const guc = (X.L_(g.v)==='H') && X.L_(g.g)==='L', sda = X.f(g.sda)===X.f(pinAd(this.ss));
+      if(!guc || !sda){ sm.uyariEk = !guc ? '💳 RFID çalışmıyor: 3V3 → 3.3V, GND → − bağla.' : '💳 RFID okumuyor: SDA bacağını koddaki pine (' + this.ss + ') bağla.'; return false; }
+      sm.uyariEk = null; return true; }
+    PICC_IsNewCardPresent(){ chk(); if(!sm.kart) return false; if(!this._bagli()){ sm.kart = null; simRedraw(sm); return false; } return true; }
+    PICC_ReadCardSerial(){ chk(); if(!sm.kart) return false; this.uid = {size: sm.kart.length, uidByte: sm.kart.slice()}; sm.kart = null; sm.kartGoster = Date.now(); simRedraw(sm); return true; }
+  };
+  api.SPI = {begin(){}}; api.Wire = {begin(){}};
+  api.WL_CONNECTED = 3;
+  api.WiFi = {softAP:(ad)=>{ chk(); sm.wifiAd = ad; serialAdd(sm, '📶 Wi-Fi açıldı: ' + ad, true); return true; }, softAPIP:()=>'192.168.4.1', begin:(ad)=>{ chk(); sm.wifiAd = ad; return true; }, status:()=>3, localIP:()=>'192.168.4.1', mode(){}};
+  return api;
+}; }
+/* kod dönüştürme: diziler, sınıf nesneleri, .length() */
+function p2Kod(c){
+  // TÜR ad[..][..] = { ... };  →  let ad = [ ... ];
+  c = c.replace(/\b(?:const\s+)?(?:unsigned\s+long|unsigned\s+int|long|int|float|double|bool|boolean|byte|char|String)\s+(\w+)\s*((?:\[[^\]]*\]\s*)+)(=?)/g, (m, ad, kose, esit, i, tum)=>{
+    if(esit) return `let ${ad} =`;
+    const boy = kose.match(/\[([^\]]*)\]/g).map(x=>x.slice(1,-1).trim() || '0');
+    return boy.length===1 ? `let ${ad} = new Array(${boy[0]}).fill(0)` : `let ${ad} = Array.from({length:${boy[0]}}, ()=>new Array(${boy[1]}).fill(0))`;
+  });
+  // dizi başlangıçlarındaki { } → [ ] (yalnız "let ad = {" ile başlayanlar)
+  let out = '', i = 0; const re = /let\s+\w+\s*=\s*\{/g; let m;
+  while((m = re.exec(c))){ const bas = m.index + m[0].length - 1; let d = 0, j = bas;
+    for(; j < c.length; j++){ if(c[j]==='{') d++; else if(c[j]==='}'){ d--; if(d===0) break; } }
+    out += c.slice(i, bas) + c.slice(bas, j+1).replace(/\{/g,'[').replace(/\}/g,']'); i = j+1; re.lastIndex = j+1; }
+  c = out + c.slice(i);
+  // nesneler
+  c = c.replace(/\b(LiquidCrystal_I2C|MFRC522|Keypad)\s+(\w+)\s*=\s*\1\s*\((.*)\)\s*;/g, 'let $2 = new $1($3);');
+  c = c.replace(/\b(LiquidCrystal_I2C|MFRC522|Keypad)\s+(\w+)\s*\((.*)\)\s*;/g, 'let $2 = new $1($3);');
+  c = c.replace(/\.length\s*\(\s*\)/g, '.length');
+  return c;
+}
+{ const _ca = compileArduino; compileArduino = function(code){ return _ca(p2Kod(code)); }; }
+/* uyarı (tuş takımı / RFID bağlantısı) */
+{ const _ss2 = simState; simState = function(sm){ const st = _ss2(sm); if(sm.uyariEk && st.warn && !st.warn.includes(sm.uyariEk)) st.warn = st.warn.concat(sm.uyariEk); return st; }; }
+
+/* ---------- dokununca ayar (çalışırken) ---------- */
+const P2_AYAR = {
+  pir:      {ad:'🚶 Hareket', dug:[['hareket','🚶 Hareket var / yok']]},
+  gaz:      {ad:'💨 Gaz', sl:[['gaz',0,1023,v=>v + (v>400 ? ' · gaz var ⚠️' : ' · temiz hava')]]},
+  toprak:   {ad:'🌱 Toprak', sl:[['toprak',0,1023,v=>v + (v>600 ? ' · kuru 🏜️' : v<400 ? ' · ıslak 💧' : '')]]},
+  yagmur:   {ad:'🌧️ Yağmur', sl:[['yagmur',0,1023,v=>v + (v>500 ? ' · yağıyor' : ' · kuru')]]},
+  ses:      {ad:'🎤 Ses', sl:[['ses',0,1023,v=>v + (v>500 ? ' · gürültü 📣' : ' · sessiz')]]},
+  joystick: {ad:'🕹️ Joystick', sl:[['jx',0,1023,v=>'X '+v],['jy',0,1023,v=>'Y '+v]], dug:[['jsw','🔘 Bas']]},
+  keypad:   {ad:'🔢 Tuşa bas', tus:true},
+  rfid:     {ad:'💳 Kart okut', kart:true},
+};
+const RFID_KART = {mavi:[163,95,18,156], anahtar:[65,178,7,229]};
+Object.keys(P2_AYAR).forEach(k=>{ SENS_AYAR[k] = {ad:P2_AYAR[k].ad, yeni:true, yaz:v=>String(v)}; });
+{ const _sp = sensPop; sensPop = function(pid){
+  const parts = ctx.view==='masa' ? masaData().parts : [], p = parts.find(x=>x.id===pid), A = p && P2_AYAR[p.type];
+  if(!A) return _sp(pid);
+  if(!SIM){ return false; }
+  sensKapat(); const el = document.querySelector(`#app [data-part="${pid}"]`); if(!el) return false;
+  let h = `<b>${A.ad}</b>`;
+  (A.sl||[]).forEach(([k,a,b,yaz])=>{ h += `<span class="p2sl"><input type="range" min="${a}" max="${b}" value="${SIM[k]}" data-sk="${k}"><span data-skv="${k}">${yaz(SIM[k])}</span></span>`; });
+  (A.dug||[]).forEach(([k,ad])=>{ h += `<button class="alt p2dug ${SIM[k]?'on':''}" data-act="p2dug" data-k="${k}">${ad}${k==='hareket' ? (SIM.hareket ? ' ✅' : '') : ''}</button>`; });
+  if(A.tus) h += `<div class="p2tus">${KP_TUS.map((row,r)=>row.map((k,c)=>`<button data-act="p2tus" data-r="${r}" data-c="${c}">${k}</button>`).join('')).join('')}</div>`;
+  if(A.kart) h += `<button class="alt" data-act="p2kart" data-k="mavi">💳 Mavi kart<br><small>163 95 18 156</small></button><button class="alt" data-act="p2kart" data-k="anahtar">🔑 Anahtarlık<br><small>65 178 7 229</small></button>`;
+  document.body.insertAdjacentHTML('beforeend', `<div id="sensPop" class="p2pop" role="dialog">${h}<button class="spKapa" data-act="senskapa" aria-label="Kapat">✕</button></div>`);
+  const d = document.getElementById('sensPop'), r = el.getBoundingClientRect(), w = d.offsetWidth, hh = d.offsetHeight;
+  let x = r.left + r.width/2 - w/2, y = r.top - hh - 10; if(y < 60) y = r.bottom + 10;
+  d.style.left = Math.max(8, Math.min(innerWidth - w - 8, x)) + 'px'; d.style.top = Math.max(8, Math.min(innerHeight - hh - 8, y)) + 'px';
+  d.dataset.tip = p.type; return true;
+}; }
+document.addEventListener('input', e=>{ const k = e.target.dataset && e.target.dataset.sk; if(!k || !SIM) return;
+  SIM[k] = +e.target.value; const tip = document.getElementById('sensPop').dataset.tip, A = P2_AYAR[tip], s = (A.sl||[]).find(x=>x[0]===k);
+  const v = document.querySelector(`[data-skv="${k}"]`); if(v && s) v.textContent = s[3](SIM[k]); simRedraw(SIM); });
+EXTRA.p2dug = t => { if(!SIM) return; const k = t.dataset.k;
+  if(k==='jsw'){ SIM.jsw = true; simRedraw(SIM); t.classList.add('on'); setTimeout(()=>{ if(SIM){ SIM.jsw = false; simRedraw(SIM); } t.classList.remove('on'); }, 700); return; }
+  SIM[k] = !SIM[k]; t.classList.toggle('on', SIM[k]); if(k==='hareket') t.innerHTML = '🚶 Hareket var / yok' + (SIM.hareket ? ' ✅' : ''); simRedraw(SIM); };
+EXTRA.p2tus = t => { if(!SIM) return; const r = +t.dataset.r, c = +t.dataset.c; SIM.tus = [r, c]; SIM.tusGoster = [r, c]; simRedraw(SIM); setTimeout(()=>{ if(SIM && SIM.tusGoster && SIM.tusGoster[0]===r && SIM.tusGoster[1]===c){ SIM.tusGoster = null; simRedraw(SIM); } }, 350); };
+EXTRA.p2kart = t => { if(!SIM) return; SIM.kart = RFID_KART[t.dataset.k].slice(); simRedraw(SIM); masaBilgi('💳 Kart okutuldu'); };
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.mDon{animation:mDon .5s linear infinite}.mDonT{animation:mDon .5s linear infinite reverse}
+@keyframes mDon{to{transform:rotate(360deg)}}
+#sensPop.p2pop{flex-wrap:wrap;max-width:min(94vw,420px)}
+#sensPop .p2sl{display:flex;align-items:center;gap:8px;width:100%}#sensPop .p2sl input{flex:1}
+#sensPop .p2dug.on{background:#F2B705}
+#sensPop .p2tus{display:grid;grid-template-columns:repeat(4,52px);gap:6px}
+#sensPop .p2tus button{height:46px;border-radius:10px;border:2px solid #17262B;background:#eef2f1;font-size:20px;font-weight:900}
+#sensPop .p2tus button:active{background:#F2B705}
+</style>`);
+
+/* ---------- binaların hazır devreleri: "🔧 Masada kur" ---------- */
+const DH = (x, y) => ({k:'hole', x, y}), DR = (s, x, r=0) => ({k:'rail', s, x, r}), DP = n => ({k:'pin', n});
+const DK = (a, b, c='#F2B705') => ({a, b, c});
+const GUC = [DK(DP('5V'), DR('+',410), '#E0352B'), DK(DP('GND'), DR('-',430), '#222')];
+const BINA_DEVRE = {
+  okul: {ad:'Kantin şifreli kapı', parts:[{type:'lcd', x:480, y:250}, {type:'keypad', x:780, y:350}],
+    wires:[...GUC, DK(DH(450,330), DR('-',450), '#222'), DK(DH(470,330), DR('+',470), '#E0352B'), DK(DH(490,330), DP('A4'), '#2463D1'), DK(DH(510,330), DP('A5'), '#2E9E5B'),
+      ...[9,8,7,6,5,4,3,2].map((p,i)=>DK(DH(710+i*20, 190), DP(p), ['#E87A1E','#F2B705','#2E9E5B','#2463D1'][i%4]))],
+    code:`#include <Wire.h>
+#include <LiquidCrystal_I2C.h>
+#include <Keypad.h>
+
+LiquidCrystal_I2C lcd(0x27, 16, 2);
+char tuslar[4][4] = {
+  {'1','2','3','A'},
+  {'4','5','6','B'},
+  {'7','8','9','C'},
+  {'*','0','#','D'}
+};
+byte satirPin[4] = {9, 8, 7, 6};
+byte sutunPin[4] = {5, 4, 3, 2};
+Keypad kp = Keypad(makeKeymap(tuslar), satirPin, sutunPin, 4, 4);
+String sifre = "";
+
+void setup() {
+  lcd.init();
+  lcd.backlight();
+  lcd.print("Sifre gir:");
+}
+
+void loop() {
+  char tus = kp.getKey();
+  if (tus) {
+    if (tus == '#') {
+      lcd.clear();
+      if (sifre == "1234") lcd.print("Hosgeldin!");
+      else lcd.print("Yanlis sifre");
+      sifre = "";
+      delay(1500);
+      lcd.clear();
+      lcd.print("Sifre gir:");
+    } else {
+      sifre += tus;
+      lcd.setCursor(0, 1);
+      lcd.print(sifre);
+    }
+  }
+}`},
+  hastane: {ad:'Kartlı kapı + hareket ışığı', parts:[{type:'pir', x:470, y:250}, {type:'led', x:560, y:250, color:'#F2B705'}, {type:'res', a:DH(550,290), b:DR('-',550), ohm:220},
+      {type:'role', x:700, y:250}, {type:'led', x:820, y:250, color:'#2E9E5B'}, {type:'res', a:DH(810,290), b:DR('-',810), ohm:220}, {type:'rfid', x:1010, y:250}],
+    wires:[...GUC, DK(DH(450,330), DR('+',450), '#E0352B'), DK(DH(470,330), DP(2)), DK(DH(490,330), DR('-',490), '#222'), DK(DH(570,330), DP(4), '#2463D1'),
+      DK(DH(660,330), DR('+',660), '#E0352B'), DK(DH(680,330), DR('-',680), '#222'), DK(DH(700,330), DP(7), '#E87A1E'), DK(DH(720,330), DR('+',720), '#E0352B'), DK(DH(740,330), DH(830,330), '#2E9E5B'),
+      DK(DH(950,330), DP(10)), DK(DH(970,330), DP(13), '#2463D1'), DK(DH(990,330), DP(11), '#2E9E5B'), DK(DH(1010,330), DP(12), '#E87A1E'), DK(DH(1030,330), DP(9), '#F2B705'), DK(DH(1050,330), DR('-',1050), '#222'), DK(DH(1070,330), DP('3V3'), '#E0352B')],
+    code:`#include <SPI.h>
+#include <MFRC522.h>
+
+MFRC522 kart(10, 9);
+
+void setup() {
+  Serial.begin(9600);
+  SPI.begin();
+  kart.PCD_Init();
+  pinMode(2, INPUT);    // PIR
+  pinMode(4, OUTPUT);   // koridor ışığı
+  pinMode(7, OUTPUT);   // kapı rölesi
+  Serial.println("Karti okut");
+}
+
+void loop() {
+  // biri geçerse koridor ışığı yanar
+  digitalWrite(4, digitalRead(2));
+
+  if (!kart.PICC_IsNewCardPresent()) return;
+  if (!kart.PICC_ReadCardSerial()) return;
+  Serial.print("Kart: ");
+  Serial.println(kart.uid.uidByte[0]);
+  if (kart.uid.uidByte[0] == 163) {   // mavi kart
+    Serial.println("Kapi acildi");
+    digitalWrite(7, HIGH);
+    delay(3000);
+    digitalWrite(7, LOW);
+  } else {
+    Serial.println("Yetkisiz kart!");
+  }
+}`},
+  sera: {ad:'Otomatik sulama', parts:[{type:'dht', x:470, y:250}, {type:'toprak', x:600, y:250}, {type:'yagmur', x:730, y:250}, {type:'role', x:880, y:250},
+      {type:'led', x:1010, y:250, color:'#2463D1'}, {type:'res', a:DH(1000,290), b:DR('-',1000), ohm:220}],
+    wires:[...GUC, DK(DH(450,330), DR('+',450), '#E0352B'), DK(DH(470,330), DP(2)), DK(DH(490,330), DR('-',490), '#222'),
+      DK(DH(580,330), DR('+',580), '#E0352B'), DK(DH(600,330), DP('A0'), '#2E9E5B'), DK(DH(620,330), DR('-',620), '#222'),
+      DK(DH(710,330), DR('+',710), '#E0352B'), DK(DH(730,330), DP('A1'), '#2463D1'), DK(DH(750,330), DR('-',750), '#222'),
+      DK(DH(840,330), DR('+',840), '#E0352B'), DK(DH(860,330), DR('-',860), '#222'), DK(DH(880,330), DP(7), '#E87A1E'), DK(DH(900,330), DR('+',900), '#E0352B'), DK(DH(920,330), DH(1020,330), '#2463D1')],
+    code:`#include <DHT.h>
+DHT dht(2, DHT11);
+
+void setup() {
+  Serial.begin(9600);
+  dht.begin();
+  pinMode(7, OUTPUT);   // pompa rölesi (mavi ışık = su)
+}
+
+void loop() {
+  int kuru = analogRead(A0);     // büyükse toprak kuru
+  int yagmur = analogRead(A1);   // büyükse yağmur var
+  Serial.print("Sicaklik: ");
+  Serial.println(dht.readTemperature());
+  if (kuru > 600 && yagmur < 500) {
+    digitalWrite(7, HIGH);       // sula
+  } else {
+    digitalWrite(7, LOW);        // dur
+  }
+  delay(500);
+}`},
+  fabrika: {ad:'Bant motoru + gaz alarmı', parts:[{type:'servo', x:470, y:250}, {type:'gaz', x:600, y:250}, {type:'role', x:760, y:250}, {type:'motor', x:900, y:250}, {type:'buz', x:1020, y:250}],
+    wires:[...GUC, DK(DH(450,330), DR('-',450), '#222'), DK(DH(470,330), DR('+',470), '#E0352B'), DK(DH(490,330), DP(9), '#E87A1E'),
+      DK(DH(580,330), DR('+',580), '#E0352B'), DK(DH(600,330), DP('A0'), '#2E9E5B'), DK(DH(620,330), DR('-',620), '#222'),
+      DK(DH(720,330), DR('+',720), '#E0352B'), DK(DH(740,330), DR('-',740), '#222'), DK(DH(760,330), DP(7)), DK(DH(780,330), DR('+',780), '#E0352B'), DK(DH(800,330), DH(890,330), '#2463D1'), DK(DH(910,330), DR('-',910), '#222'),
+      DK(DH(1030,330), DP(8), '#2E9E5B'), DK(DH(1010,330), DR('-',1010), '#222')],
+    code:`#include <Servo.h>
+Servo kapak;
+
+void setup() {
+  kapak.attach(9);
+  pinMode(7, OUTPUT);   // bant motoru rölesi
+  pinMode(8, OUTPUT);   // alarm
+}
+
+void loop() {
+  if (analogRead(A0) > 400) {   // gaz kaçağı!
+    digitalWrite(7, LOW);       // motoru durdur
+    kapak.write(0);
+    tone(8, 1000, 300);
+    delay(400);
+  } else {
+    digitalWrite(7, HIGH);      // bant çalışsın
+    kapak.write(90);
+    delay(1000);
+    kapak.write(0);
+    delay(1000);
+  }
+}`},
+  stadyum: {ad:'Gol tabelası', parts:[{type:'ses', x:470, y:250}, {type:'joystick', x:640, y:250}, {type:'hc', x:820, y:250}, {type:'led', x:960, y:250, color:'#E0352B'}, {type:'res', a:DH(950,290), b:DR('-',950), ohm:220}],
+    wires:[...GUC, DK(DH(450,330), DR('+',450), '#E0352B'), DK(DH(470,330), DP('A0'), '#2E9E5B'), DK(DH(490,330), DR('-',490), '#222'),
+      DK(DH(600,330), DR('-',600), '#222'), DK(DH(620,330), DR('+',620), '#E0352B'), DK(DH(640,330), DP('A1'), '#2463D1'), DK(DH(660,330), DP('A2'), '#E87A1E'), DK(DH(680,330), DP(2)),
+      DK(DH(790,330), DR('+',790), '#E0352B'), DK(DH(810,330), DP(9), '#2E9E5B'), DK(DH(830,330), DP(10), '#2463D1'), DK(DH(850,330), DR('-',850), '#222'), DK(DH(970,330), DP(13))],
+    code:`int gol = 0;
+
+void setup() {
+  Serial.begin(9600);
+  pinMode(2, INPUT_PULLUP);   // joystick düğmesi
+  pinMode(9, OUTPUT);         // TRIG
+  pinMode(10, INPUT);         // ECHO
+  pinMode(13, OUTPUT);        // gol ışığı
+}
+
+void loop() {
+  digitalWrite(9, HIGH);
+  delayMicroseconds(10);
+  digitalWrite(9, LOW);
+  int cm = pulseIn(10, HIGH) / 58;
+  if (cm < 10) {               // top kaleye girdi
+    gol++;
+    Serial.print("GOL! Skor: ");
+    Serial.println(gol);
+    delay(1000);
+  }
+  // tribün bağırınca ışık yanar
+  digitalWrite(13, analogRead(A0) > 500);
+  // joystick düğmesi skoru sıfırlar
+  if (digitalRead(2) == LOW) gol = 0;
+  delay(100);
+}`},
+  uzay: {ad:'Wi-Fi uzay üssü', kart:'esp32', parts:[{type:'led', x:560, y:250, color:'#2463D1'}, {type:'res', a:DH(550,290), b:DR('-',550), ohm:220}, {type:'ldr', x:700, y:250}, {type:'res', a:DH(710,290), b:DR('-',710), ohm:10000}],
+    wires:[DK(DP('3V3'), DR('+',410), '#E0352B'), DK(DP('GND'), DR('-',430), '#222'), DK(DH(570,330), DP(2)), DK(DH(690,330), DR('+',690), '#E0352B'), DK(DH(710,330), DP(34), '#2E9E5B')],
+    code:`#include <WiFi.h>
+
+void setup() {
+  Serial.begin(115200);
+  WiFi.softAP("Us-1");          // üssün kendi Wi-Fi ağı
+  Serial.println(WiFi.softAPIP());
+  pinMode(2, OUTPUT);
+}
+
+void loop() {
+  int isik = analogRead(34);
+  Serial.println(isik);
+  // gece olunca pist ışıkları yanar
+  if (isik < 300) digitalWrite(2, HIGH);
+  else digitalWrite(2, LOW);
+  delay(500);
+}`},
+};
+/* yeni parçalar için bina bilgisi (ders metinleri devreyle uyumlu) */
+Object.assign(BINA_BILGI.okul, {ders:'LCD ekran + tuş takımı', adim:['LCD\'yi bağla: GND → −, VCC → +, SDA → A4, SCL → A5.', 'Tuş takımının 8 bacağını 9, 8, 7, 6 (satır) ve 5, 4, 3, 2 (sütun) pinlerine bağla.', 'kp.getKey() ile basılan tuşu oku, lcd.print ile ekrana yaz.', '# tuşuna basınca şifre 1234 mü diye bak.']});
+Object.assign(BINA_BILGI.hastane, {adim:['PIR: + → 5V, OUT → 2, − → GND. Hareket olunca 4. pindeki ışığı yak.', 'Röle: + → 5V, − → GND, IN → 7. COM\'u + hattına, NO\'yu kapı ışığına bağla.', 'RFID: SDA 10, SCK 13, MOSI 11, MISO 12, RST 9, GND, 3V3.', 'Doğru kartta (163) röleyi 3 saniye aç.']});
+Object.assign(BINA_BILGI.sera, {adim:['Toprak sensörü AO → A0, yağmur sensörü AO → A1.', 'DHT11 OUT → 2: sıcaklığı Seri monitöre yaz.', 'Pompa rölesi IN → 7.', 'Toprak kuru (> 600) ve yağmur yoksa (< 500) röleyi aç.']});
+Object.assign(BINA_BILGI.fabrika, {ders:'DC motor + röle, gaz sensörü, servo', adim:['Motoru röle ile 5V\'tan besle (doğrudan pine değil!).', 'Gaz sensörü AO → A0.', 'Servo kapak sinyali → 9, alarm buzzer\'ı → 8.', 'Gaz 400\'ü geçerse motoru durdur, alarm çal.']});
+Object.assign(BINA_BILGI.stadyum, {adim:['Ses sensörü AO → A0: tribün bağırınca ışık yansın.', 'Joystick VRX → A1, VRY → A2, SW → 2.', 'HC-SR04 TRIG → 9, ECHO → 10: top 10 cm\'den yakınsa gol!', 'Skoru Seri monitöre yaz, joystick düğmesi sıfırlasın.']});
+Object.assign(BINA_BILGI.uzay, {adim:['Devre Masası\'nda kartı ESP32 yap (Uno ▾ menüsü).', 'WiFi.softAP("Us-1") ile üssün Wi-Fi ağını aç.', 'Işık sensörünü 34. pine, pist ışığını 2. pine bağla.', 'Karanlıkta pist ışıklarını yak.']});
+
+function binaDevreKur(b){
+  const D = BINA_DEVRE[b]; if(!D) return;
+  const M = masaData();
+  if((M.parts.length || M.wires.length) && !confirm('Masadaki devre silinip ' + D.ad + ' devresi kurulsun mu?')) return;
+  let n = 1; const id = () => 'b' + (n++);
+  S.masa = {izgara:5, kart:D.kart||'uno', nid:500, pos:{u:[0,0], b:[0,0]}, code:D.code,
+    parts: D.parts.map(p=>({id:id(), color:'#E0352B', ...JSON.parse(JSON.stringify(p))})),
+    wires: D.wires.map(w=>({id:id(), ...JSON.parse(JSON.stringify(w))}))};
+  save(); closeSheet(); ctx = {view:'masa', help:{}}; MV.cx = 700; MV.cy = 240; ctx.zoom = .8; render();
+  toast('🔧 <b>' + esc(D.ad) + '</b> masaya kuruldu. ▶ Başlat\'a bas, sensörlere dokun!');
+}
+EXTRA.sdevre = t => { const b = t.dataset.b, B = BINA_BILGI[b];
+  if(!ustaAktif() && B.parca.some(p=>!sParcaVar(p))) return toast('🔒 Önce bu binanın parçalarını kazan.');
+  binaDevreKur(b); };
+{ const _sb = EXTRA.sbina; EXTRA.sbina = t => { const r = _sb(t); const b = S_BINA[+t.dataset.i][2];
+  if(BINA_DEVRE[b] && !sYakinda(b)){ const yer = [...document.querySelectorAll('#sheet p')].find(p=>p.textContent.includes('📘')); const acik = ustaAktif() || BINA_BILGI[b].parca.every(p=>sParcaVar(p));
+    if(yer) yer.insertAdjacentHTML('beforebegin', `<button class="${acik?'go':'alt'}" data-act="sdevre" data-b="${b}" style="width:100%;margin:6px 0 10px">${acik?'🔧':'🔒'} Masada kur: ${esc(BINA_DEVRE[b].ad)}</button>`); }
+  return r; }; }
+
 </script>
 <script>
 /* =========================================================
