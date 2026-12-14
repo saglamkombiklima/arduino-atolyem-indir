@@ -3037,7 +3037,8 @@ function ciftlikTik(dt){
   if(!O) return; ciftlikHazirla(); const H = C().hava;
   havaTik(dt);
   O.binalar.forEach(b => { if(!bitti(b)) return; if(b.tarla) tarlaTik(b, dt, H); bakimTik(b, dt); });
-  isciTik(dt); kamyonTik(dt); olayTik(dt); olayZaman(dt);
+  if(!app || dt >= 1){ isciTik(dt); kamyonTik(dt); }   // ekran açıkken hareket her karede (ciftlikCiz) akıcı hesaplanır
+  olayTik(dt); olayZaman(dt);
 }
 { const _t = tik; tik = function(dt){ _t(dt); ciftlikTik(dt); }; }
 // çiftlik binalarında ürün ışınlanmaz: kamyon yok, çiftçi taşır
@@ -3097,7 +3098,7 @@ function efektYazi(b, metin){ if(!app) return; const [x, y] = iso(b.gx, b.gy);
   const t = new PIXI.Text({text:metin, style:{fontFamily:EMOJI_FONT, fontSize:46, fontWeight:'800', fill:0xffffff, stroke:{color:0x2E9E5B, width:8}}});
   t.anchor.set(0.5); t.x = x; t.y = y - 200; efektK.addChild(t); PARC.push({g:t, t:0, yazi:true}); }
 function ciftlikCiz(dt, t){
-  if(!app || !O.c) return; const c = C(), TS = TASIMA[c.tasima];
+  if(!app || !O.c) return; isciTik(dt); kamyonTik(dt); const c = C(), TS = TASIMA[c.tasima];
   // çalışanlar
   while(CG.isci.length < c.isci.length){ const s = new PIXI.Sprite(TX[TS.spr + '-SE']); s.anchor.set(0.5, 0.85); s.scale.set(TS.olc); const et = new PIXI.Text({text:'', style:{fontFamily:EMOJI_FONT, fontSize:30}}); et.anchor.set(0.5); nesneK.addChild(s, et); CG.isci.push({s, et}); }
   while(CG.isci.length > c.isci.length){ const x = CG.isci.pop(); x.s.destroy(); x.et.destroy(); }
