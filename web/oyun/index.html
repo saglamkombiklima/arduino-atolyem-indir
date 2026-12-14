@@ -3875,6 +3875,7 @@ setTimeout(() => { if($('#bSes')) return; const gece = [...document.querySelecto
    ayak izi + adım listesi + atlanan hatırlatma + hata yakalayıcı + not + sıfırla + kendiliğinden yenilenme
    ========================================================= */
 const REHBER_ACIK = location.port === '8765' || /rehber=1/.test(location.search);
+const OYNA = !REHBER_ACIK && (location.host === 'autocity.local' || /oyna=1/.test(location.search));   // sahip gerçek oyun oynar: hile yok, iz + not var (uzak.js)
 const IZLER = [];
 function iz(ne, detay){
   const k = {t:new Date().toLocaleTimeString('tr-TR'), ne, detay:detay || ''};
@@ -3884,13 +3885,13 @@ function iz(ne, detay){
 }
 const izVar = ne => IZLER.some(k => k.ne === ne);
 
-if(REHBER_ACIK){
+if(REHBER_ACIK || OYNA){
   // ---------- hata yakalayıcı ----------
   const hataGoster = m => { iz('HATA', m); let el = document.getElementById('hataSerit');
     if(!el){ el = document.createElement('div'); el.id = 'hataSerit'; document.body.appendChild(el); el.onclick = () => el.remove(); }
     el.innerHTML = '⛔ <b>Hata yakalandı</b> (kayda düştü, Claude görecek): ' + String(m).slice(0, 220) + ' <small>(kapat: dokun)</small>'; };
-  addEventListener('error', e => hataGoster((e.message || 'hata') + ' @ ' + (e.filename || '').split('/').pop() + ':' + e.lineno));
-  addEventListener('unhandledrejection', e => hataGoster('Promise: ' + (e.reason && e.reason.message || e.reason)));
+  if(REHBER_ACIK) addEventListener('error', e => hataGoster((e.message || 'hata') + ' @ ' + (e.filename || '').split('/').pop() + ':' + e.lineno));
+  if(REHBER_ACIK) addEventListener('unhandledrejection', e => hataGoster('Promise: ' + (e.reason && e.reason.message || e.reason)));
 
   // ---------- her düğmeye basış ayak izi ----------
   document.addEventListener('click', e => { const b = e.target.closest('button'); if(b) iz('düğme', (b.innerText || b.title || b.id).replace(/\s+/g, ' ').trim().slice(0, 60)); }, true);
@@ -3919,6 +3920,7 @@ if(REHBER_ACIK){
       if((c.say.tilki || 0) > (son.tl || 0)) iz('tilki kovuldu'); son.tl = c.say.tilki || 0;
       if(GECE !== son.gece && son.gece != null) iz('gece/gündüz'); son.gece = GECE;
     }, 1000);
+    if(OYNA){ iz('oyun açıldı', 'oyna ' + SURUM); return; }
     // test linkinde para sınırsız (sahip isteği): para hiç 50.000'in altına düşmez
     setInterval(() => { if(typeof O !== 'undefined' && O && O.para < 999999){ O.para = 999999; } }, 500);
     // test: tüm binalar ve tüm harita karoları açık (sahip isteği)
@@ -4022,5 +4024,38 @@ function tamSehir(){
   if(typeof OTO !== 'undefined'){ O.oto = O.oto || {}; Object.keys(OTO).forEach(k => O.oto[k] = O.oto[k] || {t:Date.now()}); }
   O.binalar.filter(b => BINA[b.t].dukkan).forEach(b => { b.raf = {}; BINA[b.t].dukkan.forEach(k => b.raf[k] = 6); });
   iz('tam şehir', O.binalar.length + ' bina'); kaydet(); ciz(); arayuz(); tost('🏙️ Tam şehir kuruldu: ' + O.binalar.length + ' bina, hepsi en yüksek seviyede.'); }
+</script>
+<script>/* AutoCity — OYUN TESTİ (tablet/APK): sahip oynar, notları ve ayak izleri Claude'a gider.
+   Açık olduğu yerler: APK (autocity.local) ve web linkinde ?oyna=1.
+   Notlar bulut sunucusuna (atolye-bulut) yazılır; Claude oyun/uzak-notlar.py ile okur.
+   İlk açılışta oyun bir kez sıfırdan başlar. */
+const UZAK = {acik:location.host === 'autocity.local' || /oyna=1/.test(location.search), url:'https://atolye-bulut.saglamteknikk2.workers.dev', cihaz:'autocitynotlar'};
+if(UZAK.acik){
+  if(!localStorage.getItem('sifirdan1')){ localStorage.setItem('sifirdan1', '1'); localStorage.removeItem(KAYIT); localStorage.removeItem('tamSehir2'); location.reload(); }
+  UZAK.oturum = localStorage.getItem('uzakOturum') || ('o' + Date.now().toString(36)); localStorage.setItem('uzakOturum', UZAK.oturum);
+}
+async function uzakGonder(profil){ const r = await fetch(UZAK.url + '/yedek', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({cihaz:UZAK.cihaz, profil})}); if(!r.ok) throw new Error(r.status); }
+const uzakDurum = () => O ? {lv:lv(), para:Math.floor(O.para), bina:O.binalar.length, gorev:O.c ? O.c.gorev : 0, nufus:sehir().nufus, ekran:innerWidth + 'x' + innerHeight, cihaz:navigator.userAgent.slice(0, 90)} : {};
+function notKuyruk(){ try { return JSON.parse(localStorage.getItem('notKuyruk') || '[]'); } catch(e){ return []; } }
+async function notYolla(){ const q = notKuyruk(); if(!q.length) return; const kalan = [];
+  for(const n of q){ try { await uzakGonder(n); } catch(e){ kalan.push(n); } }
+  localStorage.setItem('notKuyruk', JSON.stringify(kalan)); return kalan.length; }
+function notAc(){ panel('📝 Not yaz', `<p class="bilgi" style="font-size:14px">Ne gördün, ne eksik, ne bozuk? Yaz, Claude'a gider. Ne yaptığın da kendiliğinden eklenir.</p>
+  <textarea id="notMetin" style="width:100%;height:130px;font-size:17px;border-radius:12px;border:2px solid #cfd8dc;padding:8px;box-sizing:border-box" placeholder="Örnek: kümes kurunca tavuk görünmedi"></textarea>
+  <button class="go" onclick="notGonder()">📨 Gönder</button>`); setTimeout(() => { const t = $('#notMetin'); if(t) t.focus(); }, 100); }
+async function notGonder(){ const t = $('#notMetin'), m = t && t.value.trim(); if(!m) return tost('Önce bir şey yaz.');
+  const n = {id:'n' + Date.now(), name:'not', metin:m, oturum:UZAK.oturum, zaman:new Date().toLocaleString('tr-TR'), durum:uzakDurum(), son:IZLER.slice(-15)};
+  const q = notKuyruk(); q.push(n); localStorage.setItem('notKuyruk', JSON.stringify(q)); iz('NOT', m); panelKapat();
+  const kalan = await notYolla(); tost(kalan ? '📝 Not kaydedildi; internet gelince gidecek.' : '✓ Not gitti, teşekkürler!'); }
+if(UZAK.acik){
+  window.addEventListener('error', e => iz('HATA', (e.message || '') + ' @ ' + String(e.filename || '').split('/').pop() + ':' + (e.lineno || '')));
+  window.addEventListener('unhandledrejection', e => iz('HATA', 'Promise: ' + (e.reason && e.reason.message || e.reason)));
+  let sonGiden = 0;
+  setInterval(() => { notYolla(); if(IZLER.length === sonGiden) return; sonGiden = IZLER.length;
+    uzakGonder({id:'i' + UZAK.oturum, name:'iz', oturum:UZAK.oturum, zaman:new Date().toLocaleString('tr-TR'), durum:uzakDurum(), izler:IZLER.slice(-300)}).catch(() => {}); }, 30000);
+  setTimeout(() => { const b = document.createElement('button'); b.id = 'bNot'; b.textContent = '📝 Not';
+    b.style.cssText = 'position:fixed;right:10px;bottom:40px;z-index:20;background:#E87A1E;color:#fff;border:0;border-radius:18px;padding:10px 16px;font-size:18px;font-weight:800;box-shadow:0 4px 0 rgba(0,0,0,.2);cursor:pointer';
+    b.onclick = notAc; document.body.appendChild(b); }, 1500);
+}
 </script>
 </body></html>
