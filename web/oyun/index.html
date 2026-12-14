@@ -15,12 +15,15 @@ html,body{margin:0;height:100%;overflow:hidden;background:#8fc8f0;font-family:sy
 #alt button{background:#fff;border:0;border-radius:20px;padding:10px 18px;font-size:19px;font-weight:800;box-shadow:0 4px 0 rgba(0,0,0,.18);display:flex;flex-direction:column;align-items:center;gap:2px;min-width:86px;position:relative;cursor:pointer}
 #alt button span{font-size:28px}#alt button small{font-size:13px}
 #bSip[data-n]:not([data-n=""])::after{content:attr(data-n);position:absolute;top:-6px;right:-6px;background:var(--kirmizi);color:#fff;border-radius:50%;width:26px;height:26px;font-size:15px;display:flex;align-items:center;justify-content:center}
-#yan{position:fixed;right:12px;bottom:110px;display:flex;flex-direction:column;gap:8px;z-index:5}
+#yan{position:fixed;left:12px;bottom:110px;display:flex;flex-direction:column;gap:8px;z-index:5}
 #yan button{width:52px;height:52px;border-radius:16px;border:0;background:#fff;font-size:24px;box-shadow:0 3px 0 rgba(0,0,0,.18);cursor:pointer}
-#panel{position:fixed;inset:0;z-index:20;display:none;align-items:flex-end;justify-content:center;background:rgba(10,20,35,.35)}
-#panel.on{display:flex}
-#pKutu{background:#fff;width:min(720px,100vw);max-height:78vh;overflow:auto;border-radius:26px 26px 0 0;padding:18px 20px 26px;box-shadow:0 -10px 30px rgba(0,0,0,.25);animation:yuk .2s ease}
-@keyframes yuk{from{transform:translateY(40px);opacity:.4}}
+#panel{position:fixed;top:100px;right:10px;z-index:20;display:none;pointer-events:none}
+#panel.on{display:block}
+#pKutu{pointer-events:auto;background:#fff;width:min(460px,94vw);max-height:calc(100vh - 200px);overflow:auto;border-radius:24px;padding:14px 18px 18px;box-shadow:0 10px 30px rgba(0,0,0,.28);animation:yuk .2s ease}
+.gs{display:block;font-size:13.5px;font-weight:700;color:#345;line-height:1.35;margin:2px 0;text-align:left}.gs.yok{color:#E0352B}.gs em{display:block;font-style:normal;font-weight:600;font-size:12px;color:#7a5a00;background:#fff5d6;border-radius:6px;padding:1px 5px;margin-top:1px}
+.gerler{background:#f4f7f9;border-radius:12px;padding:6px 10px;margin-top:6px}
+.insa small{display:block;width:100%}
+@keyframes yuk{from{transform:translateY(-14px);opacity:.4}}
 #pBasS{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}#pBas{font-size:24px;font-weight:800}
 #pKapat{border:0;background:#eef2f5;border-radius:50%;width:42px;height:42px;font-size:20px;cursor:pointer}
 #pIc p{margin:6px 0;font-size:17px;line-height:1.45}.buyuk{font-size:24px!important;font-weight:800}
@@ -61,7 +64,7 @@ button.alt{background:#e4e9ee;color:#789;border:0;border-radius:14px;padding:10p
  <button id="bSip" onclick="siparisPanel()"><span>📋</span><small>Siparişler</small></button>
  <button onclick="ambarPanel()"><span>📦</span><small>Ambar</small></button>
 </div>
-<div id="yan"><button onclick="ortala()" title="Ortala">⌖</button><button onclick="GECE=!GECE; app.renderer.background.color = GECE ? 0x1b2a44 : 0x8fc8f0; ciz()" title="Gece / gündüz">🌙</button></div>
+<div id="yan"><button id="bHiz" onclick="hizDegis()" title="Zaman hızı" style="font-weight:900;font-size:19px">1x</button><button onclick="ortala()" title="Ortala">⌖</button><button onclick="GECE=!GECE; app.renderer.background.color = GECE ? 0x1b2a44 : 0x8fc8f0; ciz()" title="Gece / gündüz">🌙</button></div>
 <div id="panel" onclick="if(event.target.id==='panel') panelKapat()"><div id="pKutu"><div id="pBasS"><span id="pBas"></span><button id="pKapat" onclick="panelKapat()">✕</button></div><div id="pIc"></div></div></div>
 <div id="gorev" onclick="gorevPanel()"></div>
 <div id="tost"></div><div id="fps"></div>
@@ -2335,12 +2338,12 @@ const BOLGE = {
   merkez:  {ad:'Merkez Kasaba', e:'🏙️', zemin:'cim',    lv:1, renk:'#2E9E5B'},
   ciftlik: {ad:'Yeşil Vadi',    e:'🌾', zemin:'toprak', lv:1, renk:'#6f8f2e'},
   gida:    {ad:'Gıda Çarşısı',  e:'🍞', zemin:'cim',    lv:2, renk:'#c58b3c'},
-  maden:   {ad:'Taş Ocağı',     e:'⛏️', zemin:'kaya',   lv:2, renk:'#8E8270'},
-  sanayi:  {ad:'Demir Tepe',    e:'🏭', zemin:'beton',  lv:3, renk:'#4b4f5c'},
-  enerji:  {ad:'Enerji Vadisi', e:'⚡', zemin:'cim',    lv:4, renk:'#E87A1E'},
-  liman:   {ad:'Mavi Koy',      e:'🌊', zemin:'deniz',  lv:5, renk:'#1f5f99'},
-  geri:    {ad:'Yeşil Döngü',   e:'♻️', zemin:'cim',    lv:6, renk:'#1abc9c'},
-  hava:    {ad:'Gök Pisti',     e:'✈️', zemin:'beton',  lv:7, renk:'#2a3f66'},
+  maden:   {ad:'Taş Ocağı',     e:'⛏️', zemin:'kaya',   lv:3, renk:'#8E8270'},
+  sanayi:  {ad:'Demir Tepe',    e:'🏭', zemin:'beton',  lv:5, renk:'#4b4f5c'},
+  enerji:  {ad:'Enerji Vadisi', e:'⚡', zemin:'cim',    lv:7, renk:'#E87A1E'},
+  liman:   {ad:'Mavi Koy',      e:'🌊', zemin:'deniz',  lv:10, renk:'#1f5f99'},
+  geri:    {ad:'Yeşil Döngü',   e:'♻️', zemin:'cim',    lv:12, renk:'#1abc9c'},
+  hava:    {ad:'Gök Pisti',     e:'✈️', zemin:'beton',  lv:15, renk:'#2a3f66'},
 };
 const HARITA = {n:15, orta:7};
 function bolgeOf(gx, gy){
@@ -2358,31 +2361,31 @@ const yolMu = (gx, gy) => (gx === HARITA.orta || gy === HARITA.orta) && gx >= 2 
 // tarif: {g:{girdi:adet}, c:{çıktı:adet}, s:saniye}; nufus: ev; enerji: +⚡ üretir
 const BINA = {
   ev:      {ad:'Ev',             bolge:'merkez',  img:'kirevi',   lv:1, para:60,  mal:{},                     isci:0, guc:1, nufus:6,  yer:true,  bilgi:'Ailelere yuva. Nüfus = işçi. Evler yemek (ekmek, süt, yumurta) ister; aç kalırsa işe gitmezler.'},
-  apart:   {ad:'Apartman',       bolge:'merkez',  img:'apart-cam',lv:4, para:250, mal:{beton:8, cam:4},      isci:0, guc:3, nufus:20, yer:true,  bilgi:'Çok nüfus. Yapımı için sanayiden beton ve cam gerekir.'},
+  apart:   {ad:'Apartman',       bolge:'merkez',  img:'apart-cam',lv:6, para:250, mal:{beton:8, cam:4},      isci:0, guc:3, nufus:20, yer:true,  bilgi:'Çok nüfus. Yapımı için sanayiden beton ve cam gerekir.'},
   market:  {ad:'Market',         bolge:'merkez',  img:'kafe',     lv:2, para:120, mal:{},                     isci:2, guc:1, bilgi:'Vatandaşlara ürün satar: dükkân siparişleri buradan gelir.', siparis:true},
   park:    {ad:'Park',           bolge:'merkez',  img:'park',     lv:3, para:150, mal:{},                     isci:0, guc:0, mutlu:10, bilgi:'Mutluluk verir: mutlu şehir daha çok vergi öder.'},
   tarla:   {ad:'Tarla',          bolge:'ciftlik', img:'tarla',    lv:1, para:40,  mal:{},                     isci:1, guc:0, bilgi:'Sür, ek, sula, biç. Ahırdan gelen gübre ile iki kat ürün verir.', gubre:true, tarlaMi:true},
   kumes:   {ad:'Kümes',          bolge:'ciftlik', img:'kumes',    lv:1, para:80,  mal:{},                     isci:1, guc:0, tarif:[{g:{bugday:2}, c:{yumurta:2}, s:25}], bilgi:'Tavuklar buğday yer, yumurta verir.'},
   ahir:    {ad:'Ahır',           bolge:'ciftlik', img:'ahir',     lv:1, para:160, mal:{},                     isci:2, guc:1, tarif:[{g:{bugday:3}, c:{sut:2, gubre:1}, s:35}, {g:{misir:2}, c:{sut:2, gubre:1}, s:35}], bilgi:'İnekler buğday yer: süt ve tarlaya gübre verir.'},
   firin:   {ad:'Fırın',          bolge:'gida',    img:'firin', lv:2, para:180, mal:{},          isci:2, guc:2, tarif:[{g:{bugday:3, yumurta:1}, c:{ekmek:2}, s:40}], bilgi:'Buğday + yumurta → ekmek. Evlerin ana yemeği.'},
-  mandira: {ad:'Mandıra',        bolge:'gida',    img:'mandira',     lv:3, para:220, mal:{celik:2},              isci:2, guc:2, tarif:[{g:{sut:3}, c:{peynir:1}, s:50}], bilgi:'Süt → peynir. Değerli ürün, gemi siparişlerinde aranır.'},
-  ocak:    {ad:'Taş ocağı',      bolge:'maden',   img:'maden',    lv:2, para:150, mal:{},                     isci:3, guc:1, tarif:[{g:{}, c:{tas:2}, s:20}, {g:{}, c:{kum:2}, s:25}, {g:{alet:1}, c:{demir:6}, s:45}], bilgi:'Taş ve kum çıkarır. Sanayiden alet gelirse demir de kazar.'},
-  demirc:  {ad:'Demir madeni',   bolge:'maden',   img:'maden', tint:0xb8c4d0, lv:3, para:220, mal:{},         isci:3, guc:2, tarif:[{g:{}, c:{demir:2}, s:30}], bilgi:'Doğrudan demir cevheri çıkarır. Madencilerin yemeği önemli!'},
-  dokum:   {ad:'Dökümhane',      bolge:'sanayi',  img:'fabrika',  lv:3, para:260, mal:{},                     isci:3, guc:4, tarif:[{g:{demir:2}, c:{celik:1, atik:1}, s:40}], bilgi:'Demir → çelik. Her bina ve makine çeliğe muhtaç.'},
-  betonf:  {ad:'Beton santrali', bolge:'sanayi',  img:'fabrika', tint:0xd5d8dc, lv:3, para:200, mal:{},        isci:2, guc:3, tarif:[{g:{tas:2}, c:{beton:2}, s:30}], bilgi:'Taş → beton. Apartman ve büyük yapılar için.'},
-  camf:    {ad:'Cam fabrikası',  bolge:'sanayi',  img:'fabrika', tint:0xa9dcf5, lv:4, para:280, mal:{celik:2}, isci:2, guc:4, tarif:[{g:{kum:3}, c:{cam:2, atik:1}, s:40}], bilgi:'Kum → cam. Güneş paneli, sera ve apartman camı.'},
-  aletf:   {ad:'Alet atölyesi',  bolge:'sanayi',  img:'fabrika', tint:0xf5c08a, lv:5, para:320, mal:{celik:3}, isci:3, guc:3, tarif:[{g:{celik:1}, c:{alet:1}, s:45}], bilgi:'Çelik → alet. Maden aletle demir kazar: döngü kapanır.'},
-  elekt:   {ad:'Elektronik',     bolge:'sanayi',  img:'elektronik', lv:6, para:450, mal:{celik:4, cam:4}, isci:4, guc:6, tarif:[{g:{celik:1, cam:1}, c:{devre:1}, s:60}], bilgi:'Çelik + cam → devre kartı. Havacılık ve drone için.'},
-  gunes:   {ad:'Güneş santrali', bolge:'enerji',  img:'santral',  lv:4, para:300, mal:{cam:4, celik:2},      isci:1, guc:-15, bilgi:'+15 ⚡ elektrik. Fabrikalar elektriksiz yavaşlar.'},
-  biyogaz: {ad:'Biyogaz tesisi', bolge:'enerji',  img:'geri', tint:0xc8e6a0, lv:4, para:220, mal:{celik:2},  isci:1, guc:0, tarif:[{g:{gubre:2}, c:{}, s:30, elektrik:8}], bilgi:'Gübre yakar, +8 ⚡ üretir (gübre varken).'},
-  liman:   {ad:'Liman',          bolge:'liman',   img:'liman',    lv:5, para:400, mal:{beton:6, celik:4},    isci:3, guc:2, bilgi:'Büyük gemi siparişleri gelir: çok para ve ⭐.', gemi:true},
-  geri:    {ad:'Geri dönüşüm',   bolge:'geri',    img:'geri',     lv:6, para:300, mal:{celik:2},              isci:2, guc:2, tarif:[{g:{atik:3}, c:{tas:2, demir:1, kum:1}, s:30}], bilgi:'Atık → taş, demir, kum. Hiçbir şey çöpe gitmez!'},
+  mandira: {ad:'Mandıra',        bolge:'gida',    img:'mandira',     lv:4, para:220, mal:{celik:2},              isci:2, guc:2, tarif:[{g:{sut:3}, c:{peynir:1}, s:50}], bilgi:'Süt → peynir. Değerli ürün, gemi siparişlerinde aranır.'},
+  ocak:    {ad:'Taş ocağı',      bolge:'maden',   img:'maden',    lv:3, para:150, mal:{},                     isci:3, guc:1, tarif:[{g:{}, c:{tas:2}, s:20}, {g:{}, c:{kum:2}, s:25}, {g:{alet:1}, c:{demir:6}, s:45}], bilgi:'Taş ve kum çıkarır. Sanayiden alet gelirse demir de kazar.'},
+  demirc:  {ad:'Demir madeni',   bolge:'maden',   img:'maden', tint:0xb8c4d0, lv:4, para:220, mal:{},         isci:3, guc:2, tarif:[{g:{}, c:{demir:2}, s:30}], bilgi:'Doğrudan demir cevheri çıkarır. Madencilerin yemeği önemli!'},
+  dokum:   {ad:'Dökümhane',      bolge:'sanayi',  img:'fabrika',  lv:5, para:260, mal:{},                     isci:3, guc:4, tarif:[{g:{demir:2}, c:{celik:1, atik:1}, s:40}], bilgi:'Demir → çelik. Her bina ve makine çeliğe muhtaç.'},
+  betonf:  {ad:'Beton santrali', bolge:'sanayi',  img:'fabrika', tint:0xd5d8dc, lv:5, para:200, mal:{},        isci:2, guc:3, tarif:[{g:{tas:2}, c:{beton:2}, s:30}], bilgi:'Taş → beton. Apartman ve büyük yapılar için.'},
+  camf:    {ad:'Cam fabrikası',  bolge:'sanayi',  img:'fabrika', tint:0xa9dcf5, lv:6, para:280, mal:{celik:2}, isci:2, guc:4, tarif:[{g:{kum:3}, c:{cam:2, atik:1}, s:40}], bilgi:'Kum → cam. Güneş paneli, sera ve apartman camı.'},
+  aletf:   {ad:'Alet atölyesi',  bolge:'sanayi',  img:'fabrika', tint:0xf5c08a, lv:8, para:320, mal:{celik:3}, isci:3, guc:3, tarif:[{g:{celik:1}, c:{alet:1}, s:45}], bilgi:'Çelik → alet. Maden aletle demir kazar: döngü kapanır.'},
+  elekt:   {ad:'Elektronik',     bolge:'sanayi',  img:'elektronik', lv:9, para:450, mal:{celik:4, cam:4}, isci:4, guc:6, tarif:[{g:{celik:1, cam:1}, c:{devre:1}, s:60}], bilgi:'Çelik + cam → devre kartı. Havacılık ve drone için.'},
+  gunes:   {ad:'Güneş santrali', bolge:'enerji',  img:'santral',  lv:7, para:300, mal:{cam:4, celik:2},      isci:1, guc:-15, bilgi:'+15 ⚡ elektrik. Fabrikalar elektriksiz yavaşlar.'},
+  biyogaz: {ad:'Biyogaz tesisi', bolge:'enerji',  img:'geri', tint:0xc8e6a0, lv:7, para:220, mal:{celik:2},  isci:1, guc:0, tarif:[{g:{gubre:2}, c:{}, s:30, elektrik:8}], bilgi:'Gübre yakar, +8 ⚡ üretir (gübre varken).'},
+  liman:   {ad:'Liman',          bolge:'liman',   img:'liman',    lv:10, para:400, mal:{beton:6, celik:4},    isci:3, guc:2, bilgi:'Büyük gemi siparişleri gelir: çok para ve ⭐.', gemi:true},
+  geri:    {ad:'Geri dönüşüm',   bolge:'geri',    img:'geri',     lv:12, para:300, mal:{celik:2},              isci:2, guc:2, tarif:[{g:{atik:3}, c:{tas:2, demir:1, kum:1}, s:30}], bilgi:'Atık → taş, demir, kum. Hiçbir şey çöpe gitmez!'},
   depo:    {ad:'Çiftlik deposu', bolge:'ciftlik', img:'depo',     lv:1, para:0,   mal:{},                     isci:0, guc:0, gizli:true, bilgi:'Çiftliğin ürünleri burada toplanır; kamyonlar yola bakan kapıdan girip alır.'},
-  hava:    {ad:'Havalimanı',     bolge:'hava',    img:'havalimani',lv:7, para:600, mal:{beton:10, celik:6, cam:4}, isci:4, guc:4, tarif:[{g:{devre:2, celik:2}, c:{drone:1}, s:90}], bilgi:'Drone üretir. Drone siparişleri en çok parayı verir.', ucak:true},
+  hava:    {ad:'Havalimanı',     bolge:'hava',    img:'havalimani',lv:15, para:600, mal:{beton:10, celik:6, cam:4}, isci:4, guc:4, tarif:[{g:{devre:2, celik:2}, c:{drone:1}, s:90}], bilgi:'Drone üretir. Drone siparişleri en çok parayı verir.', ucak:true},
 };
 const BINA_SURE = 12;           // inşaat süresi (sn), 5 aşama
 const AMBAR_BAS = 120;           // ambar kapasitesi
-const SEVIYE_XP = [0, 25, 70, 150, 270, 450, 700, 1050, 1500, 2100, 2900];
+const SEVIYE_XP = [0, 25, 70, 150, 270, 430, 640, 900, 1220, 1600, 2050, 2580, 3200, 3900, 4700, 5600, 6600, 7700, 8900, 10200];
 const BASLANGIC = {para:400, xp:0, ambar:{bugday:6}, binalar:[
   {t:'ev', gx:6, gy:6}, {t:'ev', gx:8, gy:6}, {t:'tarla', gx:3, gy:2}, {t:'tarla', gx:4, gy:2},
 ]};
@@ -2441,12 +2444,17 @@ function canliGuncelle(dt, t){
 }
 function ihtiyacYenile(){
   const S = sehir(), ist = {};
-  O.binalar.forEach(b => { if(!bitti(b)) return; const B = BINA[b.t];
-    if(B.nufus && O.aclik) ist[b.id] = '🍞'; else if(B.guc > 0 && S.gucOran < 1) ist[b.id] = '🔌'; else if(B.isci && S.isciOran < 0.8) ist[b.id] = '👷'; else if(b.su != null && b.su < 25) ist[b.id] = '💧'; else if(b.temiz != null && b.temiz < 25) ist[b.id] = '🧹'; else if(b.dur === 'girdi' && B.tarif) ist[b.id] = '❓'; });
+  // şehir geneli sorunlar (aç, elektrik, işçi) her binada değil, yalnız TEK binada; üst çubuk zaten kırmızı yanar
+  const tek = (f, e) => { const b = O.binalar.filter(x => bitti(x) && f(x) && !ist[x.id]).sort((p, q) => (BINA[q.t].guc || 0) + (BINA[q.t].isci || 0) - (BINA[p.t].guc || 0) - (BINA[p.t].isci || 0))[0]; if(b) ist[b.id] = e; };
+  if(O.aclik) tek(x => BINA[x.t].nufus, '🍞');
+  if(S.gucOran < 1) tek(x => BINA[x.t].guc > 0, '🔌');
+  if(S.isciOran < 0.8) tek(x => BINA[x.t].isci, '👷');
+  O.binalar.forEach(b => { if(!bitti(b) || ist[b.id]) return; const B = BINA[b.t];
+    if(b.su != null && b.su < 25) ist[b.id] = '💧'; else if(b.temiz != null && b.temiz < 25) ist[b.id] = '🧹'; else if(b.dur === 'girdi' && B.tarif) ist[b.id] = '❓'; });
   Object.keys(CANLI.ihtiyac).forEach(id => { if(!ist[id] || CANLI.ihtiyac[id].e !== ist[id]){ CANLI.ihtiyac[id].c.destroy(); delete CANLI.ihtiyac[id]; } });
   Object.entries(ist).forEach(([id, e]) => { if(CANLI.ihtiyac[id]) return; const b = O.binalar.find(x => x.id == id); const [x, y] = iso(b.gx, b.gy);
-    const c = new PIXI.Container(); const g = new PIXI.Graphics().circle(0, 0, 34).fill({color:0xffffff}).stroke({color:0xE0352B, width:5});
-    const tx_ = new PIXI.Text({text:e, style:{fontFamily:EMOJI_FONT, fontSize:36}}); tx_.anchor.set(0.5); c.addChild(g, tx_); c.x = x + 70; c.y = y - 200; c.zIndex = 9750; nesneK.addChild(c);
+    const c = new PIXI.Container(); const g = dusunceBalonu(0xE0352B);
+    const tx_ = new PIXI.Text({text:e, style:{fontFamily:EMOJI_FONT, fontSize:36}}); tx_.anchor.set(0.5, 0.6); c.addChild(g, tx_); c.x = x; c.y = y - 330; c.zIndex = 9750; nesneK.addChild(c);
     CANLI.ihtiyac[id] = {c, e}; });
   Object.values(CANLI.ihtiyac).forEach((h, i) => { h.c.scale.set(1 + Math.sin(Date.now() / 300 + i) * 0.06); });
 }
@@ -2466,6 +2474,15 @@ const KAYIT = 'arduino-sehri-v1';
 const ADIM = [150, 75], ZDY = 52.5, RES = 384;
 const iso = (u, v) => [ADIM[0] * (u + v), ADIM[1] * (u - v)];
 const $ = s => document.querySelector(s);
+// düşünce balonu: bulut + binaya inen 2 küçük daire (bildirim binanın tam üstünde)
+function dusunceBalonu(renk = 0x2E9E5B){ const g = new PIXI.Graphics();
+  [[-30, -6, 30], [0, -16, 36], [32, -6, 30], [-16, 14, 26], [18, 14, 26]].forEach(([x, y, r]) => g.circle(x, y, r));
+  g.fill({color:0xffffff}).stroke({color:renk, width:5});
+  [[-30, -6, 30], [0, -16, 36], [32, -6, 30], [-16, 14, 26], [18, 14, 26]].forEach(([x, y, r]) => g.circle(x, y, r - 4)); g.fill({color:0xffffff});
+  g.circle(-6, 52, 11).fill({color:0xffffff}).stroke({color:renk, width:4}).circle(-14, 74, 6).fill({color:0xffffff}).stroke({color:renk, width:3});
+  return g; }
+let HIZ = 1;
+function hizDegis(){ HIZ = HIZ === 1 ? 2 : HIZ === 2 ? 4 : 1; $('#bHiz').textContent = HIZ + 'x'; tost(HIZ === 1 ? '⏱️ Normal hız' : `⏩ Zaman ${HIZ} kat hızlı`); }
 let O = null;                       // oyun durumu (kaydedilir)
 let nid = 1;
 
@@ -2577,7 +2594,7 @@ function siparisAt(id){ O.siparis = O.siparis.filter(x => x.id !== id); kaydet()
 function insaEt(t, gx, gy){
   const B = BINA[t];
   if(O.para < B.para) return tost('💰 Para yetmiyor.');
-  if(!var_(B.mal)) return tost('Malzeme eksik: ' + Object.entries(B.mal).map(([k, n]) => URUN[k].e + ' ' + n).join(' '));
+  if(!var_(B.mal)) return tost('Malzeme eksik: ' + Object.entries(B.mal).filter(([k, n]) => (O.ambar[k] || 0) < n).map(([k, n]) => `${URUN[k].e} ${n} ${URUN[k].ad} ← ${nereden(k)}`).join(' · '));
   O.para -= B.para; dus(B.mal);
   O.binalar.push({id:O.nid++, t, gx, gy, kur:Date.now(), tn:0, il:null, hazir:{}, bekle:0});
   tost(`🏗️ ${B.ad} yapılıyor…`); kaydet(); ciz(); arayuz();
@@ -2632,7 +2649,7 @@ function binaCiz(b){
   const s = new PIXI.Sprite(tx(B.img + '-' + asama(b))); s.anchor.set(0.5); s.x = x; s.y = y - ZDY; s.zIndex = (b.gx - b.gy + 20) * 10 + 5;
   if(B.tint && bitti(b)) s.tint = B.tint;
   const balon = new PIXI.Container(); balon.x = x; balon.y = y - 230; balon.zIndex = 9800; balon.visible = false;
-  const arka = new PIXI.Graphics().roundRect(-62, -40, 124, 72, 30).fill({color:0xffffff}).stroke({color:0x2E9E5B, width:5});
+  const arka = dusunceBalonu(0x2E9E5B);
   const yazi = new PIXI.Text({text:'', style:{fontFamily:'"Segoe UI Emoji","Noto Color Emoji",system-ui', fontSize:44}}); yazi.anchor.set(0.5, 0.55);
   balon.addChild(arka, yazi); balon.yazi = yazi;
   const bar = new PIXI.Graphics(); bar.x = x - 60; bar.y = y - 150; bar.zIndex = 9700;
@@ -2753,6 +2770,11 @@ let PANEL = null;
 function panel(baslik, html, yenile){ PANEL = yenile || null; $('#pBas').innerHTML = baslik; $('#pIc').innerHTML = html; $('#panel').classList.add('on'); }
 function panelKapat(){ $('#panel').classList.remove('on'); PANEL = null; }
 function panelYenile(){ if(PANEL && $('#panel').classList.contains('on')) PANEL(); }
+const nereden = k => { if(typeof EKIN !== 'undefined' && EKIN[k]) return `🌾 Tarla (Çiftlik Sv ${EKIN[k].sv})`;
+  const e = Object.entries(BINA).find(([t, B]) => (B.tarif || []).some(T => T.c[k])); if(!e) return '';
+  const [t, B] = e, bl = BOLGE[B.bolge], var_b = O.binalar.some(b => b.t === t);
+  return `${bl.e} ${bl.ad} → ${B.ad}${var_b ? ' (var, ambara gelmesini bekle)' : bolgeAcik(B.bolge) && binaAcik(t) ? ' (kurulmalı)' : ` (⭐ Level ${Math.max(B.lv, bl.lv)})`}`; };
+const gerList = B => `<span class="gs">💰 ${B.para}</span>` + Object.entries(B.mal || {}).map(([k, n]) => { const ok = (O.ambar[k] || 0) >= n; return `<span class="gs ${ok ? '' : 'yok'}">${URUN[k].e} ${n} ${URUN[k].ad}${ok ? '' : `<em>${nereden(k)}</em>`}</span>`; }).join('');
 const urunList = m => Object.entries(m).map(([k, n]) => `<span class="ur ${(O.ambar[k] || 0) >= n ? '' : 'yok'}">${URUN[k].e} ${n}</span>`).join(' ');
 function binaKarti(b){
   const B = BINA[b.t], S = sehir();
@@ -2773,7 +2795,7 @@ function insaMenusu(bl, gx, gy){
   panel(`${BOLGE[bl].e} ${BOLGE[bl].ad} · inşa`, list.map(([t, B]) => { const acik = binaAcik(t), yeter = O.para >= B.para && var_(B.mal);
     return `<button class="insa ${acik ? '' : 'kilit'}" ${acik ? `onclick="panelKapat(); insaEt('${t}', ${gx}, ${gy})"` : 'disabled'}>
       <img src="${OG[B.img + '-5']}" style="${B.tint ? 'filter:sepia(.3) hue-rotate(0deg)' : ''}" alt=""><b>${B.ad}</b>
-      <small>${acik ? `💰 ${B.para} ${urunList(B.mal)}` : `${kilitYazi(B)}`}</small>${acik && !yeter ? '<i>eksik</i>' : ''}</button>`; }).join(''));
+      <small>${acik ? gerList(B) : `${kilitYazi(B)}`}</small>${acik && !yeter ? '<i>eksik</i>' : ''}</button>`; }).join(''));
 }
 function ambarPanel(){
   const f = () => { const m = {celik: Math.round(O.kap / 40), beton: Math.round(O.kap / 30)};
@@ -2790,7 +2812,7 @@ function siparisPanel(){
 function insaListesi(){
   panel('🏗️ Ne yapalım?', Object.entries(BINA).filter(([t, B]) => !B.gizli).map(([t, B]) => { const acik = binaAcik(t) && bolgeAcik(B.bolge);
     return `<button class="insa ${acik ? '' : 'kilit'}" ${acik ? `onclick="INSA='${t}'; panelKapat(); isaretGoster('${B.bolge}'); tost('${BOLGE[B.bolge].e} ${B.ad}: ${BOLGE[B.bolge].ad} bölgesinde boş bir karoya dokun')"` : 'disabled'}>
-      <img src="${OG[B.img + '-5']}" alt=""><b>${B.ad}</b><small>${acik ? `💰 ${B.para} ${urunList(B.mal)}` : `${kilitYazi(B)}`}</small></button>`; }).join(''));
+      <img src="${OG[B.img + '-5']}" alt=""><b>${B.ad}</b><small>${acik ? gerList(B) : `${kilitYazi(B)}`}</small></button>`; }).join(''));
 }
 let ISARET = [];
 function isaretGoster(bl){ isaretGizle(); for(let gy = 0; gy < HARITA.n; gy++) for(let gx = 0; gx < HARITA.n; gx++){
@@ -2818,7 +2840,7 @@ async function basla(){
   const test = +(new URLSearchParams(location.search).get('test') || 0);
   ortamAraclari(test || 8);
   let biriken = 0, zaman = 0, kayitT = 0;
-  app.ticker.add(tk => { const dt = Math.min(0.1, tk.deltaMS / 1000); zaman += dt; biriken += dt; kayitT += dt;
+  app.ticker.add(tk => { const dt = Math.min(0.1, tk.deltaMS / 1000) * HIZ; zaman += dt; biriken += dt; kayitT += dt;
     if(biriken >= 0.25){ tik(biriken); biriken = 0; arayuz(); }
     if(kayitT >= 5){ kayitT = 0; kaydet(); panelYenile(); }
     gorselGuncelle(zaman); aracGuncelle(dt); canliGuncelle(dt, zaman); if(typeof ciftlikCiz === 'function') ciftlikCiz(dt, zaman);
@@ -2952,7 +2974,7 @@ function tarlaKarti(b){
     if(T.d === 'surulu') ic += `<h4>Ne ekelim? (tohum: ambardan 1 ürün ya da 5 💰)</h4>` + Object.entries(EKIN).map(([k, E]) => { const acik = csev() >= E.sv;
       return `<button class="insa ${acik ? '' : 'kilit'}" style="width:118px" ${acik ? `onclick="ek(${b.id},'${k}')"` : 'disabled'}><span style="font-size:44px">${URUN[k].e}</span><b>${URUN[k].ad}</b><small>${acik ? `${Math.round(E.s / 60)} dk · ${E.c} adet` : `🔒 Çiftlik Sv ${E.sv}`}</small></button>`; }).join('');
     if(T.d === 'bos') ic += `<button class="go" onclick="(()=>{const b=O.binalar.find(x=>x.id===${b.id}); b.tarla.d='surulu'; cpEkle(1); panelYenile();})()">🟫 Toprağı sür</button>`;
-    if(T.d === 'hazir') ic += `<button class="go" onclick="(()=>{bic(O.binalar.find(x=>x.id===${b.id})); panelKapat();})()">✂️ Biç</button>`;
+    if(T.d === 'hazir') ic += `<button class="go" onclick="(()=>{bic(O.binalar.find(x=>x.id===${b.id})); panelKapat();})()">🌾 Orakla biç</button>`;
     const h = Object.entries(b.hazir); if(h.length) ic += `<p class="etki">Tarlada bekleyen: ${h.map(([k, n]) => URUN[k].e + ' ' + n).join(' ')} → çiftçi depoya taşıyacak</p>`;
     $('#pIc').innerHTML = ic; };
   panel('🌾 Tarla', '', f); f();
@@ -3082,13 +3104,13 @@ function depoKarti(){
       ${csev() >= 4 ? '<p class="iyi">🤖 Depo 10 ürünü geçince kamyon kendiliğinden gelir.</p>' : '<p class="bilgi">Çiftlik Sv 4\'te kamyonlar kendiliğinden gelir.</p>'}
       <h4>Taşıma: ${TS.e} ${TS.ad} · ${c.isci.length} çalışan · ${TS.kap} ürün/tur</h4>`;
     if(sonraki){ const acik = csev() >= sonraki.sv, yeter = O.para >= sonraki.para && var_(sonraki.mal);
-      ic += `<button class="go" ${acik && yeter ? '' : 'style="background:#c5ced6;box-shadow:none"'} onclick="tasimaAl()">${sonraki.e} ${sonraki.ad} al: 💰 ${sonraki.para} ${urunList(sonraki.mal)} ${acik ? '' : `· 🔒 Çiftlik Sv ${sonraki.sv}`}</button>`; }
+      ic += `<button class="go" ${acik && yeter ? '' : 'style="background:#c5ced6;box-shadow:none;color:#456"'} onclick="tasimaAl()">${sonraki.e} ${sonraki.ad} al ${acik ? '' : `· 🔒 Çiftlik Sv ${sonraki.sv}`}</button><div class="gerler">${gerList(sonraki)}</div>`; }
     if(!c.kuyu) ic += `<button class="go" style="background:#2E86DE;box-shadow:0 4px 0 #1d5fa8${csev() >= 3 ? '' : ';opacity:.5'}" onclick="kuyuKaz()">🕳️ Kuyu ve kanal kaz: 💰 300 ${csev() >= 3 ? '' : '· 🔒 Çiftlik Sv 3'}</button>`;
     $('#pIc').innerHTML = ic; };
   panel('🏚️ Çiftlik deposu', '', f); f();
 }
 function tasimaAl(){ const c = C(), s = TASIMA[c.tasima + 1]; if(!s) return;
-  if(csev() < s.sv) return tost(`🔒 Çiftlik seviyesi ${s.sv} gerekir.`); if(O.para < s.para) return tost('💰 Para yetmiyor.'); if(!var_(s.mal)) return tost('Malzeme eksik: ' + Object.entries(s.mal).map(([k, n]) => URUN[k].e + ' ' + n).join(' ') + ' (sanayiden)');
+  if(csev() < s.sv) return tost(`🔒 Çiftlik seviyesi ${s.sv} gerekir.`); if(O.para < s.para) return tost('💰 Para yetmiyor.'); if(!var_(s.mal)) return tost('Malzeme eksik: ' + Object.entries(s.mal).filter(([k, n]) => (O.ambar[k] || 0) < n).map(([k, n]) => `${URUN[k].e} ${n} ${URUN[k].ad} ← ${nereden(k)}`).join(' · '));
   O.para -= s.para; dus(s.mal); c.tasima++; say('tasima' + c.tasima); tost(`${s.e} ${s.ad} geldi! Artık ${s.kap} ürün taşınıyor.`); isciSprYenile(); kaydet(); panelYenile(); arayuz(); }
 function kuyuKaz(){ const c = C(); if(csev() < 3) return tost('🔒 Çiftlik seviyesi 3 gerekir.'); if(O.para < 300) return tost('💰 Para yetmiyor.');
   O.para -= 300; c.kuyu = 1; say('kuyu'); tost('🕳️ Kuyu kazıldı: tarlalar yarı hızla kuruyor.'); kaydet(); panelYenile(); arayuz(); }
@@ -3143,8 +3165,10 @@ function ciftlikCiz(dt, t){
   // tarla rozetleri (ekin simgesi, nem uyarısı), karga
   O.binalar.forEach(b => { const T = b.tarla; if(!T || !bitti(b)) return; let R = CG.rozet[b.id];
     if(!R){ R = new PIXI.Text({text:'', style:{fontFamily:EMOJI_FONT, fontSize:40}}); R.anchor.set(0.5); nesneK.addChild(R); CG.rozet[b.id] = R; }
-    const [x, y] = iso(b.gx, b.gy); R.x = x + 110; R.y = y - 70; R.zIndex = 9700;
-    R.text = T.d === 'bos' ? '🟫' : T.d === 'surulu' ? '🌱?' : T.d === 'hazir' ? '✂️' : (T.nem <= 0 ? '🥀' : T.nem < 30 ? '💧' : URUN[T.ekin].e);
+    const [x, y] = iso(b.gx, b.gy); R.x = x; R.y = y - 70; R.zIndex = 9700;
+    if(!R.orak){ R.orak = orakCiz(); nesneK.addChild(R.orak); } R.orak.x = x; R.orak.y = y - 80; R.orak.zIndex = 9701; R.orak.visible = T.d === 'hazir'; R.visible = T.d !== 'hazir';
+    if(R.orak.visible) R.orak.rotation = Math.sin(t * 5) * 0.25;
+    R.text = T.d === 'bos' ? '🟫' : T.d === 'surulu' ? '🌱?' : T.d === 'hazir' ? '' : (T.nem <= 0 ? '🥀' : T.nem < 30 ? '💧' : URUN[T.ekin].e);
     R.scale.set(T.d === 'hazir' || T.nem < 30 ? 1 + Math.sin(t * 6) * 0.12 : 0.8);
     const spr = SPR[b.id]; if(spr) spr.s.tint = T.d === 'ekili' || T.d === 'hazir' ? EKIN[T.ekin].tint : 0xffffff;
     let K = CG.karga[b.id];
@@ -3171,5 +3195,12 @@ function havaCiz(dt){
   if(el){ el.textContent = H.tip === 'yagmur' ? '🌧️' : H.tip === 'kurak' ? '🔥' : '☀️'; }
   const cs = $('#uCs'); if(cs){ const l = csev(), x0 = CSEV[l - 1], x1 = CSEV[l] || x0 + 200; cs.innerHTML = `🌾 ${l} <span class="bar"><i style="width:${Math.min(100, (C().cp - x0) / (x1 - x0) * 100)}%;background:#2E9E5B"></i></span>`; }
   gorevCiz(); }; }
+
+function orakCiz(){ const g = new PIXI.Container(), b = dusunceBalonu(0xF2B705); const o = new PIXI.Graphics();
+  o.moveTo(-6, 26).lineTo(14, -2).stroke({color:0x8B5A2B, width:9, cap:'round'});                              // sap
+  o.arc(-2, -6, 24, Math.PI * 1.05, Math.PI * 1.95).stroke({color:0xB0BEC5, width:9, cap:'round'});            // bıçak
+  o.arc(-2, -6, 24, Math.PI * 1.1, Math.PI * 1.5).stroke({color:0xECEFF1, width:3, cap:'round'});
+  o.y = -4; g.addChild(b, o); g.scale.set(1.1); return g; }
+{ const _gp = gorevPanel; gorevPanel = function(){ _gp(); const G = GOREV[C().gorev]; if(G && G.k === 'tasima2'){ $('#pIc').insertAdjacentHTML('beforeend', `<h4>Nasıl alınır?</h4><div class="gerler">${gerList(TASIMA[2])}</div><p class="bilgi">Çelik sanayiden gelir: önce ⛏️ Taş Ocağı demir çıkarır, 🏭 Dökümhane demiri çeliğe çevirir, kamyon ambara getirir.</p>`); } }; }
 </script>
 </body></html>
