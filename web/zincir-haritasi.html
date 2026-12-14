@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>AutoCity — Üretim Zinciri Haritası</title>
+<style>
+:root{--y:#2E9E5B;--yk:#1d6b3d;--t:#8A5A33;--s:#F2B705;--k:#16273f;--m:#2E86DE;--r:#E0352B;--kr:#fbf7ee;--mor:#7B4FD6}
+*{box-sizing:border-box;margin:0}
+body{background:var(--kr);font-family:system-ui,'Segoe UI',sans-serif;color:var(--k);line-height:1.4}
+header{background:linear-gradient(135deg,#16273f,#1d6b3d);color:#fff;padding:34px 20px 28px;text-align:center}
+header h1{font-size:clamp(28px,5vw,46px);font-weight:900}
+header p{opacity:.85;margin-top:8px;font-size:17px}
+main{max-width:1100px;margin:0 auto;padding:18px 14px 60px}
+h2{font-size:26px;font-weight:900;margin:34px 0 6px}
+.alt{color:#5b6b7a;margin-bottom:14px}
+.lej{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px;justify-content:center}
+.lej span{background:#fff;border-radius:20px;padding:5px 12px;font-weight:700;font-size:14px;color:var(--k)}
+.kat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.kat div{background:#fff;border-radius:14px;padding:12px;text-align:center;border:2px solid #eee5d3;font-weight:800}
+.kat div small{display:block;font-weight:500;color:#5b6b7a;font-size:13px;margin-top:4px}
+.kat div b{font-size:30px;display:block}
+.zin{background:#fff;border-radius:18px;padding:16px;margin:12px 0;border:2px solid #eee5d3;box-shadow:0 3px 0 rgba(0,0,0,.05)}
+.zin h3{font-size:20px;margin-bottom:10px}
+.akis{display:flex;align-items:stretch;gap:6px;flex-wrap:wrap}
+.d{background:#f4f7f9;border-radius:12px;padding:8px 10px;min-width:96px;text-align:center;font-weight:800;font-size:14px;position:relative;border:2px solid transparent}
+.d small{display:block;font-weight:500;color:#5b6b7a;font-size:12px}
+.d.yeni{border-color:var(--s);background:#fff8dc}
+.d.lo{background:#e8f1fc}.d.sh{background:#eef6f1}.d.hk{background:#f3edff}
+.d .bl{position:absolute;top:-9px;left:8px;font-size:11px;background:#16273f;color:#fff;border-radius:8px;padding:0 6px}
+.ok{align-self:center;font-size:22px;color:#9aa7b3;font-weight:900}
+.not{margin-top:10px;font-size:14px;color:#34495e}
+.not b{color:var(--m)}
+.ard{margin-top:8px;font-size:14px;background:#e8f1fc;border-radius:10px;padding:7px 10px;color:#1d5fa8}
+.ters h3{color:#8a3d12}
+table{width:100%;border-collapse:separate;border-spacing:0 6px;font-size:15px}
+td{background:#fff;padding:9px 10px;vertical-align:top}
+td:first-child{border-radius:12px 0 0 12px;font-weight:900;white-space:nowrap}
+td:last-child{border-radius:0 12px 12px 0}
+.c{display:inline-block;background:#eef6f1;color:var(--yk);border-radius:8px;padding:1px 8px;font-weight:700;font-size:13.5px;margin:2px}
+.c.y{background:#fff1c2;color:#8a6500}
+.kural{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+.kural div{background:#fff;border-radius:14px;padding:12px 14px;border-left:6px solid var(--y)}
+.kural div h4{font-size:16px;margin-bottom:4px}
+.kural div p{font-size:14px;color:#34495e}
+.tur{display:grid;gap:8px}
+.tur div{background:#fff;border-radius:14px;padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+.tur div b.n{background:var(--y);color:#fff;border-radius:50%;min-width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:17px}
+.tur div p{font-size:14px;color:#34495e}
+footer{text-align:center;color:#7a8794;font-size:13px;margin-top:30px}
+</style></head><body>
+<header>
+  <h1>🌾 → 🚚 → 🏪 → 🏠<br>Üretim Zinciri Haritası</h1>
+  <p>AutoCity'de her ürünün yolu: ham madde → işleme → lojistik → dükkân → halk. Ve tersi: sanayi → şehir → çiftlik.</p>
+  <div class="lej"><span>⬜ Oyunda var</span><span style="background:#fff8dc">🟨 Yeni eklenecek</span><span style="background:#e8f1fc">🚚 Lojistik</span><span style="background:#eef6f1">🏪 Dükkân (rafı var)</span><span style="background:#f3edff">🏠 Halk</span></div>
+</header>
+<main>
+
+<h2>Beş katman</h2>
+<p class="alt">Her zincir bu beş katmandan geçer. Hiçbir ürün bir binadan ötekine "ışınlanmaz": her adımda bir araç taşır.</p>
+<div class="kat">
+  <div><b>🌾</b>1. Ham madde<small>tarla, ahır, kümes, bahçe, maden, taş ocağı</small></div>
+  <div><b>🏭</b>2. İşleme<small>değirmen, mandıra, yem, paketleme, dökümhane</small></div>
+  <div><b>🚚</b>3. Lojistik<small>bölge depoları → Lojistik Merkezi</small></div>
+  <div><b>🏪</b>4. Dükkân rafı<small>fırın, pastane, market, manav, kafe, hırdavat</small></div>
+  <div><b>🏠</b>5. Halk<small>evler alışveriş yapar, doyar, mutlu olur, vergi öder</small></div>
+</div>
+
+<h2>A. Gıda zincirleri (çiftlik → şehir)</h2>
+
+<div class="zin"><h3>🍞 Tahıl: buğday → ekmek, pasta</h3>
+<div class="akis">
+  <div class="d"><span class="bl">çiftlik</span>🌾 Tarla<small>buğday, mısır</small></div><span class="ok">→</span>
+  <div class="d"><span class="bl">çiftlik</span>🛢️ Silo<small>tahıl bekler</small></div><span class="ok">→</span>
+  <div class="d yeni"><span class="bl">çiftlik</span>⚙️ Değirmen<small>buğday → un</small></div><span class="ok">→</span>
+  <div class="d lo yeni"><span class="bl">şehir</span>🚚 Lojistik Merkezi<small>un çuvalı</small></div><span class="ok">→</span>
+  <div class="d sh"><span class="bl">şehir</span>🥖 Fırın<small>un → ekmek</small></div>
+  <div class="d sh yeni"><span class="bl">şehir</span>🎂 Pastane<small>un + süt + yumurta → pasta</small></div><span class="ok">→</span>
+  <div class="d hk">🏠 Evler</div>
+</div>
+<p class="not">Araç: <b>tahıl kamyonu</b> (silo → değirmen), <b>kapalı kamyon</b> (un → lojistik → fırın).</p>
+<p class="ard">🔌 Arduino modu: silo doluluk sensörü (ultrasonik), değirmen motoru (DC motor + röle).</p></div>
+
+<div class="zin"><h3>🐔 Yem: mısır → hayvanlar (çiftlik içi döngü)</h3>
+<div class="akis">
+  <div class="d">🌽 Tarla<small>mısır</small></div><span class="ok">→</span>
+  <div class="d yeni">🏭 Yem fabrikası<small>mısır + buğday → yem</small></div><span class="ok">→</span>
+  <div class="d">🐄 Ahır · 🐔 Kümes<small>yem yer</small></div><span class="ok">→</span>
+  <div class="d">💩 Gübre<small>tarlaya döner: 2 kat verim</small></div>
+</div>
+<p class="ard">🔌 Arduino modu: yemlik ağırlık sensörü, zamanlı yem kapağı (servo).</p></div>
+
+<div class="zin"><h3>🥛 Süt ve 🥚 yumurta: soğuk zincir</h3>
+<div class="akis">
+  <div class="d">🐄 Ahır<small>süt</small></div>
+  <div class="d">🐔 Kümes<small>yumurta</small></div><span class="ok">→</span>
+  <div class="d">🧀 Mandıra<small>süt → peynir, yoğurt</small></div>
+  <div class="d yeni">📦 Paketleme<small>yumurta kolisi</small></div><span class="ok">→</span>
+  <div class="d lo yeni">🚚 Lojistik Merkezi<small>soğuk oda</small></div><span class="ok">→</span>
+  <div class="d sh">🛒 Market</div><div class="d sh yeni">☕ Kafe</div><div class="d sh yeni">🏪 Bakkal</div><span class="ok">→</span>
+  <div class="d hk">🏠 Evler</div>
+</div>
+<p class="not">Araç: <b>soğuk zincir kamyonu</b>. Çok beklerse süt bozulur: hızlı taşıma önemli.</p>
+<p class="ard">🔌 Arduino modu: soğuk oda sıcaklık sensörü (DHT/DS18B20), kapı açık uyarısı (buzzer).</p></div>
+
+<div class="zin"><h3>🥕 Sebze ve 🍎 meyve: taze ürün</h3>
+<div class="akis">
+  <div class="d">🥕🍅 Tarla<small>havuç, domates</small></div>
+  <div class="d">🍎🍇 Bahçe<small>elma, üzüm</small></div><span class="ok">→</span>
+  <div class="d yeni">📦 Paketleme<small>kasa</small></div>
+  <div class="d yeni">🥫 Salça · 🧃 Meyve suyu<small>gıda çarşısı</small></div><span class="ok">→</span>
+  <div class="d lo yeni">🚚 Lojistik Merkezi</div><span class="ok">→</span>
+  <div class="d sh yeni">🍏 Manav</div><div class="d sh">🛒 Market</div><span class="ok">→</span>
+  <div class="d hk">🏠 Evler</div>
+</div>
+<p class="ard">🔌 Arduino modu: toprak nem sensörü → otomatik vana (bugün elle çevirdiğin vana).</p></div>
+
+<div class="zin"><h3>🌻 Ayçiçeği ve ☁️ pamuk: çiftlikten fabrikaya</h3>
+<div class="akis">
+  <div class="d">🌻 Tarla<small>ayçiçeği</small></div><span class="ok">→</span>
+  <div class="d yeni">🛢️ Yağ fabrikası<small>gıda çarşısı</small></div><span class="ok">→</span>
+  <div class="d sh">🛒 Market</div>
+  <span class="ok" style="margin:0 8px">|</span>
+  <div class="d">☁️ Tarla<small>pamuk</small></div><span class="ok">→</span>
+  <div class="d yeni">🧵 İplik · tekstil<small>sanayi</small></div><span class="ok">→</span>
+  <div class="d sh yeni">👕 Giyim mağazası</div><span class="ok">→</span>
+  <div class="d hk">🏠 Evler</div>
+</div></div>
+
+<h2 class="ters">B. Ters zincirler (sanayi → şehir → çiftlik)</h2>
+<p class="alt">Çiftlik şehri doyurur; sanayi de çiftliğe ve şehre alet, malzeme, elektronik gönderir. Döngü böyle kapanır.</p>
+
+<div class="zin ters"><h3>🧱 Yapı: taş, beton, cam → evler</h3>
+<div class="akis">
+  <div class="d"><span class="bl">maden</span>⛰️ Taş ocağı<small>taş, kum</small></div><span class="ok">→</span>
+  <div class="d"><span class="bl">sanayi</span>🏗️ Beton santrali</div>
+  <div class="d"><span class="bl">sanayi</span>🔷 Cam fabrikası</div><span class="ok">→</span>
+  <div class="d lo yeni">🚚 Sanayi deposu</div><span class="ok">→</span>
+  <div class="d sh yeni">🧱 Yapı market</div><span class="ok">→</span>
+  <div class="d hk">🏢 Ev geliştirme<small>şehir evi, apartman</small></div>
+</div>
+<p class="not">Araç: <b>mikser</b> (beton), <b>tır</b> (cam).</p></div>
+
+<div class="zin ters"><h3>⚙️ Metal: demir → çelik → alet → çiftlik</h3>
+<div class="akis">
+  <div class="d"><span class="bl">maden</span>⛏️ Demir madeni<small>demir, kömür</small></div><span class="ok">→</span>
+  <div class="d"><span class="bl">sanayi</span>🔥 Dökümhane<small>çelik</small></div><span class="ok">→</span>
+  <div class="d"><span class="bl">sanayi</span>🔧 Alet atölyesi<small>alet, dişli</small></div><span class="ok">→</span>
+  <div class="d sh yeni">🔩 Hırdavat</div><span class="ok">→</span>
+  <div class="d">🚜 Çiftlik<small>el arabası, traktör, tamir</small></div>
+</div></div>
+
+<div class="zin ters"><h3>💡 Elektronik: Arduino'ya giden yol</h3>
+<div class="akis">
+  <div class="d">⛰️ Kum (silikon) · 🟤 Bakır<small>bakır limandan gelir</small></div><span class="ok">→</span>
+  <div class="d">🔌 Elektronik<small>LED kartı, sensör, motor</small></div><span class="ok">→</span>
+  <div class="d sh yeni">📱 Elektronik mağazası</div><span class="ok">→</span>
+  <div class="d yeni">🛠️ Atölye<small>Arduino modu</small></div><span class="ok">→</span>
+  <div class="d">🤖 Otomasyon<small>sensörlü vana, robot kol, akıllı şehir</small></div>
+</div>
+<p class="ard">🔌 0 → 1000 yolu burada başlar: LED kartı → sensör → motor → otomatik vana → robot → kontrol merkezi.</p></div>
+
+<div class="zin ters"><h3>♻️ Atık ve ⚡ enerji: her şey geri döner</h3>
+<div class="akis">
+  <div class="d">💩 Gübre · 🍂 atık</div><span class="ok">→</span>
+  <div class="d">⚡ Biyogaz<small>elektrik</small></div>
+  <div class="d">☀️ Güneş santrali</div><span class="ok">→</span>
+  <div class="d yeni">🔌 Şebeke<small>komşu binadan komşuya</small></div><span class="ok">→</span>
+  <div class="d">🏭 Tüm binalar</div>
+  <span class="ok" style="margin:0 8px">|</span>
+  <div class="d">📦 Ambalaj atığı</div><span class="ok">→</span>
+  <div class="d">♻️ Geri dönüşüm</div><span class="ok">→</span>
+  <div class="d">🔷 Cam · fabrikalar</div>
+</div></div>
+
+<div class="zin"><h3>🚢 Dış ticaret</h3>
+<div class="akis">
+  <div class="d">🚢 Liman<small>toplu ihracat; bakır, silikon ithalatı</small></div>
+  <div class="d">✈️ Havalimanı<small>hızlı, değerli ürün: peynir, elektronik</small></div><span class="ok">→</span>
+  <div class="d lo yeni">🚚 Lojistik Merkezi<small>yolla bağlı</small></div>
+</div></div>
+
+<h2>C. Bölgelerde ne kurulur</h2>
+<p class="alt">Her bölgede yalnız kendi binaları kurulur. Sarı olanlar yeni.</p>
+<table>
+<tr><td>🏙️ Şehir</td><td><span class="c">Ev → Apartman</span><span class="c">Park</span><span class="c">Market</span><span class="c">Fırın</span><span class="c y">Pastane</span><span class="c y">Bakkal</span><span class="c y">Manav</span><span class="c y">Kafe</span><span class="c y">Giyim</span><span class="c y">Hırdavat</span><span class="c y">Yapı market</span><span class="c y">Elektronik mağazası</span><span class="c y">Lojistik Merkezi</span><span class="c">Şehir ambarı</span></td></tr>
+<tr><td>🌾 Çiftlik</td><td><span class="c">Tarla</span><span class="c">Kümes</span><span class="c">Ahır</span><span class="c">Depo + silo</span><span class="c">Kuyu</span><span class="c y">Bahçe</span><span class="c y">Değirmen</span><span class="c y">Yem fabrikası</span><span class="c y">Paketleme</span></td></tr>
+<tr><td>🍞 Gıda çarşısı</td><td><span class="c">Mandıra</span><span class="c y">Yağ fabrikası</span><span class="c y">Salça</span><span class="c y">Meyve suyu</span></td></tr>
+<tr><td>⛏️ Maden</td><td><span class="c">Taş ocağı</span><span class="c">Demir madeni</span></td></tr>
+<tr><td>🏭 Sanayi</td><td><span class="c">Dökümhane</span><span class="c">Beton</span><span class="c">Cam</span><span class="c">Alet atölyesi</span><span class="c">Elektronik</span><span class="c y">İplik/tekstil</span><span class="c y">Sanayi deposu</span><span class="c y">Atölye (Arduino)</span></td></tr>
+<tr><td>⚡ Enerji</td><td><span class="c">Güneş</span><span class="c">Biyogaz</span><span class="c y">Rüzgâr</span><span class="c y">Trafo</span></td></tr>
+<tr><td>🚢 ✈️ ♻️</td><td><span class="c">Liman</span><span class="c">Havalimanı</span><span class="c">Geri dönüşüm</span></td></tr>
+</table>
+
+<h2>D. Yol ve lojistik kuralları</h2>
+<div class="kural">
+  <div><h4>🛣️ Her tesisin giriş yolu var</h4><p>Bina karosunun yola bakan kenarında kapı ve kısa bağlantı yolu olur. Araç yalnız oradan girip çıkar, binanın ortasından geçmez.</p></div>
+  <div><h4>🚢 Liman ve havalimanı yola bağlı</h4><p>Ana yoldan liman rıhtımına ve havalimanı kargo kapısına bağlantı yolu çizilir.</p></div>
+  <div><h4>📦 Depo dolunca yeni depo</h4><p>Her bölgenin kendi deposu var. Dolunca ikincisi kurulur; depolar arasında nakliye kamyonu gider gelir.</p></div>
+  <div><h4>🚚 Lojistik Merkezi kalptir</h4><p>Bölge depolarından gelen yük burada toplanır, dükkânlara dağıtılır. Kamyon filosu buradan yönetilir.</p></div>
+  <div><h4>🏪 Dükkânların rafı var</h4><p>Raf boşalınca dükkân sipariş verir, kamyon gelir. Raf boş kalırsa halk mutsuz olur.</p></div>
+  <div><h4>🔌 Su ve elektrik komşuluktan geçer</h4><p>Bağlı bir binanın yanındaki bina su ve elektrik alır. Boşta kalan alamaz, uyarı çıkar.</p></div>
+</div>
+
+<h2>E. Yapım sırası (öneri)</h2>
+<div class="tur">
+  <div><b class="n">1</b><p><b>Yol bağlantıları:</b> her tesise giriş yolu; liman ve havalimanı bağlantısı; araçlar yalnız kapıdan girer. Elektrik de komşuluktan geçer.</p></div>
+  <div><b class="n">2</b><p><b>Lojistik Merkezi + depolar:</b> şehirde Lojistik Merkezi, sanayi deposu, ikinci depo kurma, depolar arası nakliye.</p></div>
+  <div><b class="n">3</b><p><b>Çiftlik işleme:</b> değirmen, yem fabrikası, paketleme (un, yem, koli).</p></div>
+  <div><b class="n">4</b><p><b>Şehir dükkânları ve raflar:</b> pastane, bakkal, manav, kafe; raf doluluğu ve halkın alışverişi.</p></div>
+  <div><b class="n">5</b><p><b>Ters zincir dükkânları:</b> hırdavat, yapı market, elektronik mağazası.</p></div>
+  <div><b class="n">6</b><p><b>Gıda çarşısı ve tekstil:</b> yağ, salça, meyve suyu, iplik, giyim.</p></div>
+  <div><b class="n">7</b><p><b>Atölye ve Arduino modu:</b> LED kartından robota, kontrol merkezine giden 0 → 1000 yolu.</p></div>
+</div>
+<footer>AutoCity · Üretim zinciri haritası · 14 Aralık 2026</footer>
+</main></body></html>
