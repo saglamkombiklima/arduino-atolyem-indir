@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="tr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>Arduino Şehri — Oyun</title>
+<title>AutoCity</title>
 <style>
 :root{--yesil:#2E9E5B;--sari:#F2B705;--koyu:#16273f;--kirmizi:#E0352B}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -59,7 +59,7 @@ button.alt{background:#e4e9ee;color:#789;border:0;border-radius:14px;padding:10p
 <div id="yan"><button onclick="ortala()" title="Ortala">⌖</button><button onclick="GECE=!GECE; app.renderer.background.color = GECE ? 0x1b2a44 : 0x8fc8f0; ciz()" title="Gece / gündüz">🌙</button></div>
 <div id="panel" onclick="if(event.target.id==='panel') panelKapat()"><div id="pKutu"><div id="pBasS"><span id="pBas"></span><button id="pKapat" onclick="panelKapat()">✕</button></div><div id="pIc"></div></div></div>
 <div id="tost"></div><div id="fps"></div>
-<div id="yukleniyor"><div style="font-size:60px">🏙️</div>Arduino Şehri yükleniyor…</div>
+<div id="yukleniyor"><div style="font-size:60px">🏙️</div>AutoCity yükleniyor…</div>
 <script>/*!
  * PixiJS - v8.6.6
  * Compiled Wed, 18 Dec 2024 12:46:36 UTC
@@ -2813,7 +2813,7 @@ async function basla(){
   addEventListener('resize', () => {});
   document.addEventListener('visibilitychange', () => { if(document.hidden){ kaydet(); app.ticker.stop(); } else { const g = Math.min(7200, (Date.now() - O.t) / 1000); for(let s = 0; s < g; s += 5) tik(5); app.ticker.start(); } });
   arayuz(); $('#yukleniyor').remove();
-  if(!O.ilk){ O.ilk = 1; kaydet(); panel('🏙️ Arduino Şehri', `<p class="buyuk">Hoş geldin, Belediye Başkanı!</p>
+  if(!O.ilk){ O.ilk = 1; kaydet(); panel('🏙️ AutoCity', `<p class="buyuk">Hoş geldin, Belediye Başkanı!</p>
     <p>🌾 Tarlaların buğday üretiyor. Ürün hazır olunca binanın üstünde balon çıkar: <b>dokun, topla</b>. Dokunmazsan kamyonlar ambara taşır.</p>
     <p>📋 <b>Siparişleri</b> teslim et → 💰 ve ⭐ kazan. Level atladıkça yeni bölgeler açılır: maden, sanayi, enerji, liman, havacılık…</p>
     <p>🏗️ <b>İnşa</b> ile yeni bina kur. Her bölge diğerine malzeme verir: madenin taşı sanayiye, sanayinin camı çiftliğe, çiftliğin ekmeği işçilere!</p>
