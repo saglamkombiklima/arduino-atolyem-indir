@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="tr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Masa çizim</title>
+<style>
+body{margin:0;background:#2b3a3e;font-family:system-ui,sans-serif;touch-action:none;user-select:none}
+#bar{position:fixed;top:0;left:0;right:0;display:flex;gap:8px;align-items:center;padding:8px;background:#17262B;z-index:2;flex-wrap:wrap}
+#bar button{border:0;border-radius:12px;padding:10px 14px;font-size:18px;font-weight:800;cursor:pointer;background:#eef2f1}
+#bar button.renk{width:44px;height:44px;padding:0;border:3px solid #fff}
+#bar button.on{outline:4px solid #F2B705}
+#wrap{position:absolute;top:66px;left:0;right:0;bottom:0;overflow:auto}
+canvas{display:block;margin:10px auto;background:#f6f6f1;border-radius:12px;width:min(98vw,1600px);height:auto}
+#cizim{position:absolute;left:0;top:0;margin:0}
+.kat{position:relative;width:min(98vw,1600px);margin:10px auto}
+.kat canvas{margin:0}
+</style></head><body>
+<div id="bar">
+  <button class="renk on" style="background:#111" data-c="#111"></button>
+  <button class="renk" style="background:#E0352B" data-c="#E0352B"></button>
+  <button class="renk" style="background:#2463D1" data-c="#2463D1"></button>
+  <button class="renk" style="background:#2E9E5B" data-c="#2E9E5B"></button>
+  <button class="renk" style="background:#F2B705" data-c="#F2B705"></button>
+  <button id="ince">✏️ İnce</button><button id="kalin">🖍️ Kalın</button>
+  <button id="silgi">🧽 Silgi</button><button id="geri">↩️ Geri</button><button id="temiz">🗑️ Temizle</button>
+  <button id="kaydet" style="background:#2E9E5B;color:#fff">💾 Kaydet</button>
+</div>
+<div id="wrap"><div class="kat"><canvas id="zemin" width="1600" height="1000"></canvas><canvas id="cizim" width="1600" height="1000"></canvas></div></div>
+<script>
+// zemin taslağı: + sırası iki kırmızı çizgi arasında, − sırası iki mavi çizgi arasında; aralarda 10 sıra delik; bölümler arası boşluk
+const z = document.getElementById('zemin').getContext('2d'), A = 24, X0 = 40, X1 = 1560;
+const nokta = y => { for(let x = X0+12; x < X1; x += A){ z.beginPath(); z.arc(x, y, 3, 0, 7); z.fillStyle = '#b9bdb3'; z.fill(); } };
+const hat = (y, renk) => { z.strokeStyle = renk; z.lineWidth = 3; [y-A/2, y+A/2].forEach(c=>{ z.beginPath(); z.moveTo(X0, c); z.lineTo(X1, c); z.stroke(); }); nokta(y); };
+let y = 40;
+for(let b = 0; b < 2; b++){
+  hat(y, '#E0352B'); y += A + 6; hat(y, '#2463D1'); y += A;
+  for(let i = 0; i < 10; i++){ y += A; nokta(y); }
+  y += A; hat(y, '#2463D1'); y += A + 6; hat(y, '#E0352B');
+  y += 90;   // bölümler arası boşluk
+}
+// küçük Arduino kutusu (yer fikri için)
+z.fillStyle = '#0f7c86'; z.fillRect(60, 880, 220, 100); z.fillStyle = '#fff'; z.font = 'bold 28px system-ui'; z.fillText('UNO', 130, 940);
+// kalem
+const cv = document.getElementById('cizim'), c = cv.getContext('2d'), yigin = [];
+let renk = '#111', kal = 4, silgi = false, ciz = false;
+const xy = e => { const r = cv.getBoundingClientRect(); return [(e.clientX-r.left)*cv.width/r.width, (e.clientY-r.top)*cv.height/r.height]; };
+cv.addEventListener('pointerdown', e=>{ cv.setPointerCapture(e.pointerId); yigin.push(c.getImageData(0,0,cv.width,cv.height)); if(yigin.length>40) yigin.shift(); ciz = true; const [x,y]=xy(e); c.beginPath(); c.moveTo(x,y); c.lineTo(x+.1,y+.1); ayar(); c.stroke(); });
+cv.addEventListener('pointermove', e=>{ if(!ciz) return; const [x,y]=xy(e); c.lineTo(x,y); c.stroke(); });
+['pointerup','pointercancel'].forEach(t=>cv.addEventListener(t, ()=>ciz=false));
+function ayar(){ c.lineCap='round'; c.lineJoin='round'; c.globalCompositeOperation = silgi ? 'destination-out' : 'source-over'; c.strokeStyle = renk; c.lineWidth = silgi ? 30 : kal; }
+document.querySelectorAll('.renk').forEach(b=>b.onclick=()=>{ document.querySelectorAll('.renk').forEach(x=>x.classList.remove('on')); b.classList.add('on'); renk=b.dataset.c; silgi=false; document.getElementById('silgi').classList.remove('on'); });
+ince.onclick=()=>{ kal=4; silgi=false; silgiBtn(); }; kalin.onclick=()=>{ kal=12; silgi=false; silgiBtn(); };
+const silgiBtn=()=>document.getElementById('silgi').classList.toggle('on', silgi);
+document.getElementById('silgi').onclick=()=>{ silgi=!silgi; silgiBtn(); };
+geri.onclick=()=>{ const s=yigin.pop(); if(s) c.putImageData(s,0,0); };
+temiz.onclick=()=>{ yigin.push(c.getImageData(0,0,cv.width,cv.height)); c.clearRect(0,0,cv.width,cv.height); };
+kaydet.onclick=()=>{ const o=document.createElement('canvas'); o.width=cv.width; o.height=cv.height; const k=o.getContext('2d'); k.drawImage(document.getElementById('zemin'),0,0); k.drawImage(cv,0,0); const a=document.createElement('a'); a.download='masa-cizimim.png'; a.href=o.toDataURL('image/png'); a.click(); };
+</script>
+</body></html>
