@@ -696,7 +696,7 @@ function ptXY(p){ return p.k==='pin' ? PIN(p.n) : p.k==='rail' ? [p.x, railY(p)]
 function netOf(p){
   if(p.k==='pin'){ const n=String(p.n); return n.startsWith('GND') ? 'GND' : 'P'+n; }
   if(p.k==='rail') return p.r!=null && masaIzgaraMi() ? 'R'+p.s+'@'+p.r : 'R'+p.s + (p.u?'u':'') + (p.b?'b':'');
-  if(masaIzgaraMi()){ const m = mod(p.y-110, ZP); return 'H'+Math.floor((p.y-110)/ZP)+(m<=ZT?'T':'B')+p.x; }
+  if(masaIzgaraMi()){ const m = mod(p.y-110, ZP); return 'H'+Math.floor((p.y-110)/ZP)+'_'+p.x; }   // iki hat arasındaki sütunun 10 deliği tek kanal
   const b = bantOf(p.y), y = p.y - b*MASA_BANT_DY;
   return (y<=240 ? 'T' : 'B') + p.x + (b ? 'b' : '');
 }
@@ -1456,7 +1456,7 @@ const ptName = p => {
   if(p.k==='rail' && masaZeminMi()) return p.s==='-' ? 'mavi (−) çizgi' : 'kırmızı (+) çizgi';
   if(p.k==='rail') return (p.u?'üstteki ':'') + (p.s==='-'?'mavi (−) ray':'kırmızı (+) ray');
   if(!masaZeminMi()) return `sütun ${COLS.indexOf(p.x)+1}${'abcdefghij'[ROWS_T.concat(ROWS_B).indexOf(p.y)]}`;
-  return mod(p.y-110, ZP) <= ZT ? 'delik (üstteki 5\'li grup)' : 'delik (alttaki 5\'li grup)';
+  return 'delik (bu sütundaki 10 delik birbirine bağlı)';
 };
 function masaView(){
   const M = masaData(), tool = ctx.tool || 'sec';
@@ -3767,11 +3767,11 @@ function masaZemin5(L){
 }
 { const _md = masaData; masaData = function(){ const M = _md(); if(!M.izgara){ masaIzgaraCevir(M); M.izgara = 2; } if(M.izgara===2 || M.izgara===3){ masaZemin4(M, M.izgara===3); M.izgara = 4; } if(M.izgara===4){ masaZemin5(M); M.izgara = 5; } return M; }; }
 { const _pl = projLayout; projLayout = function(p){ const L = _pl(p); return masaZeminMi() ? masaZemin5(masaZemin4(masaIzgaraCevir(L))) : L; }; }
-/* ilk ucu seçince ona bağlı bütün delikler yeşil yanar: hat ise boydan boya, delik ise 5'li kanal */
+/* ilk ucu seçince ona bağlı bütün delikler yeşil yanar: hat ise boydan boya, delik ise sütunun 10 deliği */
 { const _mo = masaOpts; masaOpts = function(){ const o = _mo(); if(!ctx.pend || !masaZeminMi() || ctx.pend.k==='pin') return o;
   const q = ctx.pend, [bx,by] = MOFS.b; let h = '';
   if(q.k==='rail'){ const y = ptXY(q)[1]; h = `<rect x="${ZX0+bx}" y="${y-8}" width="${ZX1-ZX0}" height="16" rx="8" fill="#2E9E5B" opacity=".28"/>`; }
-  else { const m = mod(q.y-110, ZP), y0 = q.y - m + (m<=ZT ? 60 : 160); for(let i=0;i<5;i++) h += `<circle cx="${q.x+bx}" cy="${y0+i*20+by}" r="6" fill="#2E9E5B" opacity=".55"/>`; }
+  else { const m = mod(q.y-110, ZP), y0 = q.y - m + 60; for(let i=0;i<10;i++) h += `<circle cx="${q.x+bx}" cy="${y0+i*20+by}" r="6" fill="#2E9E5B" opacity=".55"/>`; }
   o.extra = h + o.extra; return o; }; }
 /* yakınlaştırma: ekran hep dolu kalır, yalnız masanın görünen kısmı değişir */
 const MV = {cx:400, cy:220};
@@ -3836,7 +3836,7 @@ EXTRA.mseccevir = () => { const p = masaData().parts.find(x=>x.id===ctx.sel); if
 EXTRA.msecdeger = () => { const id = ctx.sel; ctx.sel = null; masaRedraw(); direncSor(id); };
 EXTRA.msecbirak = () => { ctx.sel = null; masaRedraw(); };
 document.addEventListener('contextmenu', e=>{ if(masaAcikMi() && e.target.closest && e.target.closest('#masaCanvas')) e.preventDefault(); });
-TURLAR.masa = [['[data-act=mac][data-k=parca]','Parçalar burada: LED, direnç, buton... Birini seç.'],['#masaCanvas svg','Masada bir deliğe dokun, parça takılsın. Kırmızı (+) ve mavi (−) çizgiler boydan boya bağlıdır. Parçaya basılı tutarsan taşıyabilir ya da çöpe atabilirsin. Arduino\'yu sürükleyebilirsin.'],['[data-act=simgo]','Başlat\'a bas, devren çalışsın!'],['[data-act=mkod]','Kodunu yazmak için buraya dokun.']];
+TURLAR.masa = [['[data-act=mac][data-k=parca]','Parçalar burada: LED, direnç, buton... Birini seç.'],['#masaCanvas svg','Masada bir deliğe dokun, parça takılsın. Kırmızı (+) ve mavi (−) hatlar boydan boya, aradaki her sütunun 10 deliği kendi içinde bağlıdır. Parçaya basılı tutarsan taşıyabilir ya da çöpe atabilirsin. Arduino\'yu sürükleyebilirsin.'],['[data-act=simgo]','Başlat\'a bas, devren çalışsın!'],['[data-act=mkod]','Kodunu yazmak için buraya dokun.']];
 
 /* ---------- dirence dokun: değerini yaz ---------- */
 { const _tap = masaTap; masaTap = function(e){
