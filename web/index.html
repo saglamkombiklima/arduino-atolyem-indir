@@ -685,10 +685,11 @@ const MASA_BANT_DY = 340, RAIL_U = {'-':124, '+':104};
 const MRAIL_U = {'+':110, '-':130}, MRAIL_A = {'-':350, '+':370}, MROWS_B = [250,270,290,310,330];
 const bantOf = y => y >= 440 ? 1 : 0;
 const masaIzgaraMi = () => typeof masaZeminMi==='function' && masaZeminMi();
-// TAM ZEMİN (izgara 3): masa baştan sona hat çiftleriyle dolu. Çift r: üst satır y=110+240r, alt satır +20; çift r'de üstteki '+', tek r'de '−'.
-// İki çift arasında 10 sıra delik: üst 5'li grup ve alt 5'li grup (her grup aynı sütunda kendi içinde bağlı).
-const ZP = 240, mod = (a,n) => ((a%n)+n)%n;
-const zRailY = p => 110 + ZP*p.r + ((mod(p.r,2)===0) === (p.s==='+') ? 0 : 20);
+// TAM ZEMİN (izgara 4): masa alt alta breadboard bölümleriyle dolu (bölüm j, dy = 340j).
+// Bölümde: + hattı y=110, − hattı 130 | 10 sıra delik 150..330 (üst 5'li 150..230, alt 5'li 250..330) | − 350, + 370 | 3 sıra boşluk.
+// Hat r: bölüm = floor(r/2); çift r = üstteki iki hat, tek r = alttaki iki hat. Her hat boydan boya tek bağlantı.
+const ZP = 340, mod = (a,n) => ((a%n)+n)%n;
+const zRailY = p => ZP*Math.floor(p.r/2) + (mod(p.r,2)===0 ? (p.s==='+' ? 110 : 130) : (p.s==='-' ? 350 : 370));
 function railY(p){ const m = masaIzgaraMi(); if(m && p.r!=null) return zRailY(p); return (p.b?MASA_BANT_DY:0) + (p.u ? (m?MRAIL_U:RAIL_U)[p.s] : (m?MRAIL_A:RAIL_Y)[p.s]); }
 function ptXY(p){ return p.k==='pin' ? PIN(p.n) : p.k==='rail' ? [p.x, railY(p)] : [p.x,p.y]; }
 function netOf(p){
@@ -976,7 +977,8 @@ function sound(freq){
 }
 function simRedraw(sm){
   if(sm._raf) return;
-  sm._raf = requestAnimationFrame(()=>{ sm._raf=null; const st=simState(sm); if(sm.running){ sm.seen=sm.seen||{}; Object.entries(st.leds).forEach(([k,v])=>{ if(v==='on') sm.seen[k]=1; }); Object.keys(st.buz).forEach(k=>sm.seen[k]=1); if(Object.keys(sm.press).length) sm.pressedOnce=true; Object.entries(st.servo).forEach(([k,a])=>{ (sm.servoSeen[k]=sm.servoSeen[k]||{})[a]=1; }); } const fq = Object.values(st.buz)[0]||0; sound(sm.running?fq:0); sm.onDraw(st); if(st.short && sm.running){ simStop(sm, '⚡ Kısa devre! 5V ile GND (eksi) doğrudan birleşmiş. Gerçekte Arduino ısınır. Kabloları kontrol et.'); } });
+  sm._raf = requestAnimationFrame(()=>{ sm._raf=null; if(sm!==SIM) return;   /* durdurulmuş eski simülasyon yeni ekrana eski devreyi çizmesin */
+    const st=simState(sm); if(sm.running){ sm.seen=sm.seen||{}; Object.entries(st.leds).forEach(([k,v])=>{ if(v==='on') sm.seen[k]=1; }); Object.keys(st.buz).forEach(k=>sm.seen[k]=1); if(Object.keys(sm.press).length) sm.pressedOnce=true; Object.entries(st.servo).forEach(([k,a])=>{ (sm.servoSeen[k]=sm.servoSeen[k]||{})[a]=1; }); } const fq = Object.values(st.buz)[0]||0; sound(sm.running?fq:0); sm.onDraw(st); if(st.short && sm.running){ simStop(sm, '⚡ Kısa devre! 5V ile GND (eksi) doğrudan birleşmiş. Gerçekte Arduino ısınır. Kabloları kontrol et.'); } });
 }
 async function simRun(sm, code){
   simStop(sm);
@@ -3701,29 +3703,29 @@ function masaPos(){ const M = masaData(); M.pos = M.pos || {u:[0,0], b:[0,0]}; M
 /* Masa = masanın kendisi delikli: breadboard yok, harf/numara yok. Yalnız + ve − ray çizgileri.
    Delikler masanın 20'lik nokta ızgarası; çizgilerin üstündeki/altındaki noktalar raydır. */
 /* TAM ZEMİN: masanın her yerinde + ve − hat çiftleri; aralarında delikler (sonsuz gibi) */
-const ZX0 = -2690, ZX1 = 3490, ZR0 = -8, ZR1 = 11;
+const ZX0 = -2690, ZX1 = 3490, ZJ0 = -5, ZJ1 = 6;
 const ZRENK = {'+':'#E0352B', '-':'#2463D1'};
+/* her hat iki çizgi arasında: kırmızıların arası +, mavilerin arası − */
 function dMasaBB(){
   let s = '';
-  for(let r=ZR0; r<=ZR1; r++){
-    const ust = mod(r,2)===0 ? '+' : '-', alt = ust==='+' ? '-' : '+', y0 = 110 + ZP*r;
-    [[y0-10, ust, y0+5],[y0+30, alt, y0+25]].forEach(([y,t,ty])=>{
-      s += `<line x1="${ZX0}" y1="${y}" x2="${ZX1}" y2="${y}" stroke="${ZRENK[t]}" stroke-width="3"/>`;
-      for(let x=ZX0+150; x<ZX1; x+=600) s += `<text x="${x-5}" y="${ty}" font-size="16" fill="${ZRENK[t]}" font-weight="900" text-anchor="middle">${t==='+'?'+':'−'}</text>`;
-    });
+  for(let j=ZJ0; j<=ZJ1; j++){ const dy = ZP*j;
+    [[110,'+'],[130,'-'],[350,'-'],[370,'+']].forEach(([y,t])=>{ [y-9, y+9].forEach(c=>{ s += `<line x1="${ZX0}" y1="${c+dy}" x2="${ZX1}" y2="${c+dy}" stroke="${ZRENK[t]}" stroke-width="2.5"/>`; }); });
   }
   return s;
 }
 /* Arduino'nun altı delik sayılmaz (kartın üstüne parça takılmaz) */
 function unoAltinda(x, y){ const [ux,uy] = MOFS.u, [bx,by] = MOFS.b, X = x+bx-ux, Y = y+by-uy; return X>-12 && X<334 && Y>48 && Y<312; }
-function masaDelikMi(x, y){ const m = mod(y-110, ZP); return mod(x,20)===10 && mod(y,20)===10 && x>=ZX0+10 && x<=ZX1-10 && m>=40 && m<=220 && !unoAltinda(x, y); }
+function masaDelikMi(x, y){ const m = mod(y-110, ZP); return Math.floor((y-110)/ZP)>=ZJ0 && Math.floor((y-110)/ZP)<=ZJ1 && mod(x,20)===10 && mod(y,20)===10 && x>=ZX0+10 && x<=ZX1-10 && m>=40 && m<=220 && !unoAltinda(x, y); }
 /* dokunulan noktaya en yakın delik/hat (masa koordinatı) */
 function masaNokta(x, y){
   const gx = Math.round((x-10)/20)*20+10, gy = Math.round((y-10)/20)*20+10;
   if(Math.hypot(gx-x, gy-y) >= 14 || gx<ZX0+10 || gx>ZX1-10 || unoAltinda(gx, gy)) return null;
-  const m = mod(gy-110, ZP), r = Math.floor((gy-110)/ZP);
-  if(m===0 || m===20){ const ust = mod(r,2)===0 ? '+' : '-'; return {k:'rail', s: m===0 ? ust : (ust==='+'?'-':'+'), x:gx, r}; }
-  return {k:'hole', x:gx, y:gy};
+  const m = mod(gy-110, ZP), j = Math.floor((gy-110)/ZP);
+  if(j<ZJ0 || j>ZJ1) return null;
+  if(m===0 || m===20) return {k:'rail', s: m===0 ? '+' : '-', x:gx, r:2*j};
+  if(m===240 || m===260) return {k:'rail', s: m===240 ? '-' : '+', x:gx, r:2*j+1};
+  if(m>=40 && m<=220) return {k:'hole', x:gx, y:gy};
+  return null;   // bölümler arası boşluk
 }
 { const _np = nearestPt; nearestPt = function(x, y){
   const a = _np(x, y); if(!masaZeminMi()) return a;
@@ -3731,7 +3733,9 @@ function masaNokta(x, y){
   const [ax,ay] = ptXY(a), [hx,hy] = ptXY(h); return Math.hypot(ax-x,ay-y) <= Math.hypot(hx-x,hy-y) ? a : h;
 }; }
 /* masanın noktaları (delikler): SVG deseni, deliklerle birebir aynı yerde */
-const masaNoktalar = () => `<defs><pattern id="mNokta" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="2" fill="#bfc3ba"/></pattern></defs><rect x="-3010" y="-2010" width="7000" height="5000" fill="url(#mNokta)"/>`;
+const masaNoktalar = () => { let s = `<defs><pattern id="mNokta" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="2.2" fill="#b9bdb3"/></pattern></defs>`;
+  for(let j=ZJ0; j<=ZJ1; j++) s += `<rect x="${ZX0}" y="${ZP*j+100}" width="${ZX1-ZX0}" height="280" fill="url(#mNokta)"/>`;   // bölüm araları boş
+  return s; };
 /* eski masa kayıtları ve örnek devreler: alt yarı (262..342) masada 250..330'a oturur */
 const MESKI_B = {262:250, 282:270, 302:290, 322:310, 342:330};
 const mDelikCevir = q => q && q.k==='hole' && MESKI_B[q.y]!=null ? {...q, y:MESKI_B[q.y]} : q;
@@ -3740,18 +3744,20 @@ function masaIzgaraCevir(L){
   L.wires = L.wires.map(w=>({...w, a:mDelikCevir(w.a), b:mDelikCevir(w.b)}));
   return L;
 }
-/* izgara 3 (tam zemin): ray u/b → çift numarası r; eski 2. bant (y>=440) 140 aşağı kayar */
-const z3Nokta = q => { if(!q) return q;
+/* izgara 4: ray u/b → r (aynı yer). izgara 2'deki delikler aynen kalır; bugünkü kısa süreli izgara 3 delikleri geri alınır */
+const z4Nokta = q => { if(!q) return q;
   if(q.k==='rail' && q.r==null){ const r = (q.u ? 0 : 1) + (q.b ? 2 : 0); const {u, b, ...k} = q; return {...k, r}; }
-  if(q.k==='hole' && q.y>=440) return {...q, y:q.y+140};
   return q; };
-function masaZemin3(L){
-  L.parts = L.parts.map(p=>p.type==='res' ? {...p, a:z3Nokta(p.a), b:z3Nokta(p.b)} : (p.y>=440 ? {...p, y:p.y+140} : p));
-  L.wires = L.wires.map(w=>({...w, a:z3Nokta(w.a), b:z3Nokta(w.b)}));
+const z3geriY = y => y>=630 ? y-140 : y>=390 ? y+100 : y;
+const z3geri = q => q && q.k==='hole' ? {...q, y:z3geriY(q.y)} : q;
+function masaZemin4(L, ucten){
+  const f = q => z4Nokta(ucten ? z3geri(q) : q);
+  L.parts = L.parts.map(p=>p.type==='res' ? {...p, a:f(p.a), b:f(p.b)} : (ucten ? {...p, y:z3geriY(p.y)} : p));
+  L.wires = L.wires.map(w=>({...w, a:f(w.a), b:f(w.b)}));
   return L;
 }
-{ const _md = masaData; masaData = function(){ const M = _md(); if(!M.izgara){ masaIzgaraCevir(M); M.izgara = 2; } if(M.izgara===2){ masaZemin3(M); M.izgara = 3; } return M; }; }
-{ const _pl = projLayout; projLayout = function(p){ const L = _pl(p); return masaZeminMi() ? masaZemin3(masaIzgaraCevir(L)) : L; }; }
+{ const _md = masaData; masaData = function(){ const M = _md(); if(!M.izgara){ masaIzgaraCevir(M); M.izgara = 2; } if(M.izgara===2 || M.izgara===3){ masaZemin4(M, M.izgara===3); M.izgara = 4; } return M; }; }
+{ const _pl = projLayout; projLayout = function(p){ const L = _pl(p); return masaZeminMi() ? masaZemin4(masaIzgaraCevir(L)) : L; }; }
 /* yakınlaştırma: ekran hep dolu kalır, yalnız masanın görünen kısmı değişir */
 const MV = {cx:400, cy:220};
 function masaVB(){ const z = ctx.zoom||1, w = 920/z, h = 500/z; return `${(MV.cx-w/2).toFixed(1)} ${(MV.cy-h/2).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`; }
