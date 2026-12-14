@@ -3665,7 +3665,7 @@ function otoKur(k){ const A = OTO[k]; if(!O.oto) O.oto = {}; if(O.oto[k]) return
   if(Object.keys(O.oto).length >= otoSinir()) return tost('🏢 2\'den fazla otomasyon için Kontrol Merkezi kur (Level 14).');
   if(!var_(A.parca)) return tost('Parça eksik: ' + Object.entries(A.parca).filter(([p, n]) => (O.ambar[p] || 0) < n).map(([p, n]) => `${URUN[p].e} ${URUN[p].ad} ${n}`).join(', ') + ' → Atölye\'de yapılır');
   dus(A.parca); O.oto[k] = {t:Date.now()}; O.xp += 25; tost(`${A.e} ${A.ad} kuruldu! ${A.bilgi}`); if(typeof iz === 'function') iz('otomasyon', k); kaydet(); arayuz(); panelYenile(); }
-const otoListe = () => `<h4>⚙️ Otomasyonlar ${kontrolVar() ? '' : '<small style="font-weight:400">(Kontrol Merkezi yoksa en fazla 2)</small>'}</h4>` + Object.entries(OTO).map(([k, A]) => {
+let otoListe = () => `<h4>⚙️ Otomasyonlar ${kontrolVar() ? '' : '<small style="font-weight:400">(Kontrol Merkezi yoksa en fazla 2)</small>'}</h4>` + Object.entries(OTO).map(([k, A]) => {
   const ar = O.ariza && O.ariza.aktif && O.ariza.aktif.k === k;
   return `<div style="display:flex;align-items:center;gap:8px;background:#f4f7f9;border-radius:12px;padding:6px 10px;margin:4px 0"><span style="font-size:24px">${A.e}</span><div style="flex:1"><b>${A.ad}</b><br><small>${A.bilgi}</small></div>
     ${otoKurulu(k) ? (ar ? `<button class="go" style="background:#E0352B;box-shadow:none;width:auto;padding:6px 10px" onclick="arizaPanel()">⚠️ Arıza</button>` : '<b style="color:#2E9E5B">✓ Çalışıyor</b>')
@@ -3730,11 +3730,102 @@ function kargoTik(dt){ const a = O.ariza && O.ariza.aktif; if(!a || !a.kargo) re
 /* kartlar: Atölye ve Kontrol Merkezi otomasyon listesini gösterir; arızalı binaya dokununca arıza paneli */
 { const _bk = binaKarti; binaKarti = function(b){ const a = O.ariza && O.ariza.aktif; if(a && a.bid === b.id) return arizaPanel();
   _bk(b); if(b.t !== 'atolye' && b.t !== 'kontrol') return; const f0 = PANEL;
-  const f = () => { f0(); $('#pIc').insertAdjacentHTML('beforeend', (b.t === 'kontrol' ? `<p class="bilgi">🏢 Arıza: ${O.ariza && O.ariza.aktif ? '⚠️ 1 aktif' : '✅ yok'} · tamir edilen: ${(O.ariza && O.ariza.tamir) || 0}</p>` : '') + otoListe()); };
+  const f = () => { f0(); $('#pIc').insertAdjacentHTML('beforeend', (b.t === 'kontrol' ? `<p class="bilgi">🏢 Arıza: ${O.ariza && O.ariza.aktif ? '⚠️ 1 aktif' : '✅ yok'} · tamir edilen: ${(O.ariza && O.ariza.tamir) || 0}</p>` : '') + '<div id="otoBas"></div>' + otoListe());
+    $('#pIc').insertAdjacentHTML('afterbegin', `<button class="go" style="box-shadow:none;padding:6px;margin-bottom:8px;background:#1F6FB2" onclick="document.getElementById('otoBas').scrollIntoView({behavior:'smooth'})">⚙️ Otomasyonlar ${typeof ardMod === 'function' && ardMod() ? '· 🔌 Arduino modu' : 've Arduino modu'} ↓</button>`); };
   PANEL = f; f(); }; }
 { const _kd = kareDokun; kareDokun = function(gx, gy){ const a = O.ariza && O.ariza.aktif; if(a && !YOL_MOD && !TASI){ const b = O.binalar.find(x => x.id === a.bid); if(b && b.gx === gx && b.gy === gy) return arizaPanel(); } return _kd(gx, gy); }; }
 { const _t = tik; tik = function(dt){ _t(dt); try { otoTik(dt); arizaTik(dt); kargoTik(dt); } catch(e){ console.error(e); } }; }
 setTimeout(() => { try { arizaCip(); } catch(e){} }, 1000);
+</script>
+<script>/* AutoCity — ARDUINO MODU
+   Oyun modu: otomasyonlar parçayla kurulur.
+   Arduino modu: her otomasyonun bir devresi ve eksik bir kod satırı var. Çocuk satırı seçer,
+   sanal masada sensörü kaydırarak dener; doğruysa otomasyon kurulabilir.
+   Gerçek kart: USB ile bağlanan Arduino/ESP32 seri porta "NEM:523" gibi satırlar yazar;
+   oyun bu değerlerle çalışır (toprak kuruysa vanalar açılır, hava kararınca lambalar yanar). */
+const ARD_GOREV = {
+  isik:     {devre:'LDR (ışık sensörü) → A0 · LED lamba → pin 9', sensor:'ISIK', ad:'Işık', max:1023, birim:'',
+    kod:['int isik = analogRead(A0);   // LDR: karanlıkta küçük sayı', 'if (isik < 300) {', '  ___', '} else {', '  digitalWrite(LAMBA, LOW);', '}'],
+    sec:['digitalWrite(LAMBA, HIGH);', 'digitalWrite(LAMBA, LOW);', 'delay(300);'], dogru:0, calis:v => v < 300, cikis:['💡 Lambalar yanık', '🌑 Lambalar sönük'],
+    ipucu:'Karanlıkta (isik < 300) lamba YANMALI: HIGH = elektrik ver.'},
+  vana:     {devre:'Toprak nem sensörü → A1 · Röle + su vanası → pin 7', sensor:'NEM', ad:'Toprak nemi', max:1023, birim:'',
+    kod:['int nem = analogRead(A1);   // kuru toprak: küçük sayı', 'if (___) {', '  digitalWrite(VANA, HIGH);   // vanayı aç', '} else {', '  digitalWrite(VANA, LOW);    // kapat', '}'],
+    sec:['nem < 400', 'nem > 400', 'nem == 1023'], dogru:0, calis:v => v < 400, cikis:['🚰 Vana açık, tarla sulanıyor', '✋ Vana kapalı, toprak ıslak'],
+    ipucu:'Toprak KURUYKEN sulanmalı. Kuru toprakta sayı küçük olur.'},
+  yemlik:   {devre:'Su seviye sensörü → A2 · Röle + pompa → pin 6', sensor:'SU', ad:'Suluk seviyesi', max:1023, birim:'',
+    kod:['int su = analogRead(A2);   // suluk boşsa küçük sayı', 'if (su < 300) {', '  digitalWrite(POMPA, HIGH);', '} else {', '  ___', '}'],
+    sec:['digitalWrite(POMPA, LOW);', 'digitalWrite(POMPA, HIGH);', 'su = 0;'], dogru:0, calis:v => v < 300, cikis:['💧 Pompa çalışıyor, suluk doluyor', '✅ Suluk dolu, pompa durdu'],
+    ipucu:'Suluk doluyken pompa DURMALI, yoksa su taşar.'},
+  hasat:    {devre:'Servo motor (biçme kolu) → pin 10 · Motor sürücü → pin 5', sensor:'ZAMAN', ad:'Geçen süre (ms)', max:20000, birim:' ms',
+    kod:['if (millis() - son > ___) {   // her 10 saniyede bir', '  son = millis();', '  bicKolu.write(90);   // kolu indir, biç', '}'],
+    sec:['10000', '10', '1000'], dogru:0, calis:v => v > 10000, cikis:['🤖 Kol indi: biçiyor', '⏳ Bekliyor'],
+    ipucu:'millis() milisaniye sayar: 1 saniye = 1000 ms. 10 saniye kaç ms?'},
+  lojistik: {devre:'Ultrasonik mesafe sensörü (HC-SR04) → pin 11/12 · Durum LED → pin 13', sensor:'MESAFE', ad:'Raftaki boşluk (cm)', max:50, birim:' cm',
+    kod:['long mesafe = olc();   // raf boşluğu, cm', 'if (mesafe > 20) {', '  ___', '}'],
+    sec:['Serial.println("RAF BOS");', 'mesafe = 0;', 'digitalWrite(13, LOW);'], dogru:0, calis:v => v > 20, cikis:['🚚 "RAF BOS" gönderildi: kamyon çağrıldı', '📦 Raf dolu'],
+    ipucu:'Raf boşsa Lojistik Merkezine HABER vermeli: seri porta yazı gönder.'},
+};
+const ardMod = () => !!(O && O.ardMod);
+const ardCozuldu = k => !!(O.ardCoz && O.ardCoz[k]);
+function ardModDegis(){ O.ardMod = !O.ardMod; tost(O.ardMod ? '🔌 Arduino modu açık: otomasyonlar kodla kurulur.' : '🎮 Oyun modu: otomasyonlar parçayla kurulur.'); if(typeof iz === 'function') iz('ardMod', O.ardMod); kaydet(); panelYenile(); }
+
+/* ---------- kod görevi paneli (sanal masa) ---------- */
+let ARD_S = {k:null, secim:null, deger:0, sira:null};
+function ardGorev(k){ const G = ARD_GOREV[k]; ARD_S = {k, secim:ardCozuldu(k) ? G.dogru : null, deger:Math.round(G.max * 0.2), sira:[0, 1, 2].sort(() => Math.random() - 0.5)};
+  const f = () => { const G = ARD_GOREV[ARD_S.k], s = ARD_S.secim, satir = s == null ? '<b style="background:#FDD835;color:#16273f;border-radius:4px;padding:0 6px">___</b>' : `<b style="color:${s === G.dogru ? '#7CFC9A' : '#FF8A80'}">${G.sec[s].replace(/</g, '&lt;')}</b>`;
+    const kod = G.kod.map(l => l.includes('___') ? l.replace(/</g, '&lt;').replace('___', satir) : l.replace(/</g, '&lt;').replace(/(\/\/.*)$/, '<i style="color:#7f9bb3">$1</i>')).join('\n');
+    let h = `<p style="margin:0 0 6px"><b>${OTO[ARD_S.k].e} ${OTO[ARD_S.k].ad}</b><br><small>🔌 Devre: ${G.devre}</small></p>
+      <pre style="background:#16273f;color:#e8eef0;border-radius:12px;padding:10px;font-size:13px;line-height:1.5;white-space:pre-wrap;margin:0">${kod}</pre>`;
+    if(s !== G.dogru){ h += `<p style="margin:8px 0 4px;font-weight:800">Boşluğa hangi satır gelir?</p>` + ARD_S.sira.map(i => `<button class="go" style="box-shadow:none;margin:3px 0;font-family:monospace;font-size:14px;background:${s === i ? '#E0352B' : '#1F6FB2'}" onclick="ardSec(${i})">${G.sec[i].replace(/</g, '&lt;')}</button>`).join('');
+      if(s != null) h += `<p class="kotu">Olmadı. İpucu: ${G.ipucu}</p>`; }
+    else { const v = ARD_S.deger, on = G.calis(v), gercek = ARD.deger[G.sensor];
+      h += `<p class="iyi" style="margin:8px 0 4px">✓ Doğru! Şimdi sensörü kaydırıp dene:</p>
+        <label style="display:block;font-weight:700">${G.ad}: <b>${v}${G.birim}</b>${gercek != null ? ` · <span style="color:#1F6FB2">gerçek kart: ${gercek}</span>` : ''}</label>
+        <input type="range" min="0" max="${G.max}" value="${v}" style="width:100%" oninput="ARD_S.deger=+this.value;panelYenile()">
+        <div style="font-size:18px;font-weight:800;text-align:center;padding:8px;border-radius:12px;margin:4px 0;background:${on ? '#DFF3E6' : '#eef1f4'}">${on ? G.cikis[0] : G.cikis[1]}</div>`;
+      h += otoKurulu(ARD_S.k) ? '<p class="iyi">✓ Bu otomasyon kurulu ve çalışıyor.</p>' : `<button class="go" onclick="otoKur('${ARD_S.k}')">⚙️ Otomasyonu kur (${Object.entries(OTO[ARD_S.k].parca).map(([p, n]) => URUN[p].e + n).join(' ')})</button>`;
+      h += `<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">📋 Gerçek karta yüklenecek kod</summary><pre style="background:#f4f7f9;border-radius:10px;padding:8px;font-size:12px;white-space:pre-wrap">${ardTamKod(ARD_S.k).replace(/</g, '&lt;')}</pre></details>`; }
+    $('#pIc').innerHTML = h; };
+  panel('🧩 Kod görevi', '', f); f(); }
+function ardSec(i){ const G = ARD_GOREV[ARD_S.k]; ARD_S.secim = i;
+  if(i === G.dogru){ if(!O.ardCoz) O.ardCoz = {}; if(!O.ardCoz[ARD_S.k]){ O.ardCoz[ARD_S.k] = 1; O.xp += 30; tost('✓ Kod doğru! +30 ⭐'); if(typeof iz === 'function') iz('kodGorevi', ARD_S.k); kaydet(); arayuz(); } }
+  panelYenile(); }
+function ardTamKod(k){ const G = ARD_GOREV[k], pin = {isik:'const int LAMBA = 9;', vana:'const int VANA = 7;', yemlik:'const int POMPA = 6;', hasat:'#include <Servo.h>\nServo bicKolu; unsigned long son = 0;', lojistik:'long olc(){ digitalWrite(11, HIGH); delayMicroseconds(10); digitalWrite(11, LOW); return pulseIn(12, HIGH) / 58; }'}[k];
+  const kur = {isik:'pinMode(LAMBA, OUTPUT);', vana:'pinMode(VANA, OUTPUT);', yemlik:'pinMode(POMPA, OUTPUT);', hasat:'bicKolu.attach(10);', lojistik:'pinMode(11, OUTPUT); pinMode(12, INPUT); pinMode(13, OUTPUT);'}[k];
+  const oku = {isik:'analogRead(A0)', vana:'analogRead(A1)', yemlik:'analogRead(A2)', hasat:'millis() - son', lojistik:'olc()'}[k];
+  const govde = G.kod.map(l => '  ' + l.replace('___', G.sec[G.dogru])).join('\n');
+  return `${pin}\nvoid setup() {\n  Serial.begin(115200);\n  ${kur}\n}\nvoid loop() {\n${govde}\n  Serial.print("${G.sensor}:"); Serial.println(${oku});   // oyun bu satırı okur\n  delay(500);\n}`; }
+
+/* ---------- gerçek kart (USB seri port) ---------- */
+const ARD = {port:null, deger:{}, son:0};
+async function kartBagla(){
+  if(!('serial' in navigator)) return tost('Bu tarayıcı USB kartı göremiyor. Bilgisayarda Chrome ya da Edge ile aç.');
+  try { const p = await navigator.serial.requestPort(); await p.open({baudRate:115200}); ARD.port = p; tost('🔌 Kart bağlandı! Sensör değerleri oyuna geliyor.'); if(typeof iz === 'function') iz('kart', 'bağlandı'); panelYenile(); ardOku(p); }
+  catch(e){ tost('Kart bağlanamadı: ' + (e.message || e)); } }
+async function ardOku(p){ const okuyucu = p.readable.pipeThrough(new TextDecoderStream()).getReader(); let tampon = '';
+  try { while(true){ const {value, done} = await okuyucu.read(); if(done) break; tampon += value; const satirlar = tampon.split('\n'); tampon = satirlar.pop();
+    satirlar.forEach(s => { const m = s.trim().match(/^([A-Za-z]+)\s*[:=]\s*(-?\d+)/); if(m){ ARD.deger[m[1].toUpperCase()] = +m[2]; ARD.son = Date.now(); }
+      else if(/RAF BOS/i.test(s)) ARD.deger.MESAFE = 99; }); } }
+  catch(e){} ARD.port = null; tost('🔌 Kart çıkarıldı.'); panelYenile(); }
+const kartCanli = () => ARD.port && Date.now() - ARD.son < 5000;
+
+/* gerçek sensör oyunu yönetir (yalnız Arduino modunda, kart canlıyken) */
+function ardTik(){ if(!ardMod() || !kartCanli()) return; const d = ARD.deger;
+  if(d.NEM != null && otoAktif('vana') && typeof KANAL !== 'undefined') O.binalar.forEach(b => { if(KANAL.bagli.has(b.id)) b.akis = d.NEM < 400 ? 3 : 0; });
+  if(d.SU != null && otoAktif('yemlik')) O.binalar.forEach(b => { if(b.su != null && d.SU < 300) b.su = Math.min(100, b.su + 5); }); }
+{ const _dm = dukkanMutlu; dukkanMutlu = function(){ let m = _dm(); if(ardMod() && kartCanli() && ARD.deger.ISIK != null && otoAktif('isik') && ARD.deger.ISIK >= 300) m -= 5; return m; }; }
+
+/* otomasyon kurma: Arduino modunda önce kod görevi */
+{ const _ok = otoKur; otoKur = function(k){ if(ardMod() && !ardCozuldu(k)) return ardGorev(k); return _ok(k); }; }
+{ const _ol = otoListe; otoListe = function(){
+  const ust = `<div style="display:flex;gap:6px;align-items:center;margin:8px 0;flex-wrap:wrap">
+    <button class="go" style="flex:1;width:auto;box-shadow:none;padding:6px;background:${ardMod() ? '#1F6FB2' : '#7f8c8d'}" onclick="ardModDegis()">${ardMod() ? '🔌 Arduino modu: AÇIK' : '🎮 Oyun modu (Arduino kapalı)'}</button>
+    ${ardMod() ? `<button class="go" style="flex:1;width:auto;box-shadow:none;padding:6px;background:${kartCanli() ? '#2E9E5B' : '#E87A1E'}" onclick="kartBagla()">${kartCanli() ? '✓ Kart bağlı' : '🔌 Gerçek kartı bağla'}</button>` : ''}</div>`
+    + (ardMod() && kartCanli() ? `<p class="bilgi" style="font-size:13px">📟 Karttan gelen: ${Object.entries(ARD.deger).map(([a, v]) => `<b>${a}</b> ${v}`).join(' · ') || 'bekleniyor…'}</p>` : '');
+  let h = _ol();
+  if(ardMod()) Object.keys(OTO).forEach(k => { h = h.replace(`onclick="otoKur('${k}')">Kur<br>`, `onclick="otoKur('${k}')">${ardCozuldu(k) ? 'Kur' : '🧩 Kodla'}<br>`); });
+  return ust + h; }; }
+{ const _t = tik; tik = function(dt){ _t(dt); try { ardTik(); } catch(e){ console.error(e); } }; }
 </script>
 <script>/* =========================================================
    AutoCity — CANLI TEST REHBERİ (yalnız yerel sunucuda ya da ?rehber=1 ile açılır)
