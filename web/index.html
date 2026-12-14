@@ -1334,7 +1334,7 @@ const PARCA = [
    bacak:'a b c d e f g bacakları ayrı pinlere gider (ör. 2–8). − bacağı GND\'ye. Bu modülün içinde dirençler var.', ipucu:'3 yazmak için a, b, g, c, d çizgilerini yak: digitalWrite(a, HIGH) ...'},];
 /* ---------- parça açılması + görevler + seviye ---------- */
 // parça, projesinin "Ekranda dene" adımı geçilince (ya da proje bitince) açılır
-const parcaAcik = pc => ustaAktif() || !!S && ([].concat(pc.acan||[]).some(u=>!!S.done[u] || !!(S.prog[u] && S.prog[u].simOk)) || (!!pc.bina && typeof sBinaBitti==='function' && sBinaBitti(pc.bina)));
+const parcaAcik = pc => ustaAktif() || !!S && ([].concat(pc.acan||[]).some(u=>!!S.done[u] || !!(S.prog[u] && S.prog[u].simOk)) || (!!pc.bina && typeof sBinaBitti==='function' && sBinaBitti(pc.bina)) || (typeof pazarAldi==='function' && pazarAldi(pc)));
 const bitti = id => () => !!S.done[id];
 const bas = k => () => !!(S.basari||{})[k];
 const GOREV = {
@@ -5020,7 +5020,7 @@ function sehirView(){
   const xp = H ? H.duraklar.filter(durakBitti).length / H.duraklar.length : 1;
   const sorun = S_BINA.filter((x, i) => sSorun(i) != null).length;
   const act = !u ? '' : !durakAcik(u) ? (typeof haritaOdemeli === 'function' && haritaOdemeli(haritaNo(u)) ? 'tamsurum' : 'lockmsg') : (typeof SINAV !== 'undefined' && SINAV[u]) ? 'sinavac' : (typeof OGREN !== 'undefined' && OGREN[u]) ? 'ogrenac' : 'open';
-  const rail = [['map','🗺️','Görevler'],['masa','🔧','Atölye'],['parcalar','🧩','Parçalar'],['fikirac','💡','Fikirler'],['bilgi','📚','Bilgi'],['scanta','🎒','Çanta'],['ssorun','🚨','Sorunlar'],['sklasik','☰','Tümü']]
+  const rail = [['map','🗺️','Görevler'],['masa','🔧','Atölye'],['parcalar','🧩','Parçalar'],['fikirac','💡','Fikirler'],['bilgi','📚','Bilgi'],['scanta','🎒','Çanta'],['spazar','🏪','Pazar'],['ssorun','🚨','Sorunlar'],['sklasik','☰','Tümü']]
     .map(([a, e, t]) => `<button class="sRbtn" data-act="${a}">${e}<b>${t}</b>${a === 'ssorun' && sorun ? `<i>${sorun}</i>` : ''}</button>`).join('');
   return topBar(false) + `<div class="sehir ${sGece() ? 'gece' : ''}" id="sehir">
     <div class="sDunya" id="sDunya">${h}${et}${muh}<div id="sAraclar"></div>${S_SAHA.map((s, k) => { const [x, y] = sNokta(s.gx, s.gy); return (s.vinc ? `<img class="sKaro sVinc" id="sv${k}" src="${SEHIR_IMG['vinc-0']}" alt="" style="left:${x - SH.resim/2}px;top:${y - SH.zeminDy - SH.resim/2}px;z-index:${(s.gx - s.gy + 10) * 10 + 5}">` : '') + ['dozer','damper','mikser'].map(a => `<img class="shArac" id="sm${k}${a}" alt="" draggable="false">`).join(''); }).join('')}</div>
@@ -5787,6 +5787,86 @@ EXTRA.sdevre = t => { const b = t.dataset.b, B = BINA_BILGI[b];
   if(BINA_DEVRE[b] && !sYakinda(b)){ const yer = [...document.querySelectorAll('#sheet p')].find(p=>p.textContent.includes('📘')); const acik = ustaAktif() || BINA_BILGI[b].parca.every(p=>sParcaVar(p));
     if(yer) yer.insertAdjacentHTML('beforebegin', `<button class="${acik?'go':'alt'}" data-act="sdevre" data-b="${b}" style="width:100%;margin:6px 0 10px">${acik?'🔧':'🔒'} Masada kur: ${esc(BINA_DEVRE[b].ad)}</button>`); }
   return r; }; }
+
+</script>
+<script>
+/* =========================================================
+   HURDACI USTA PAZARI + KAYIT İMZASI
+   - Hurda: çözülen her arıza ve biten her bina 1 hurda bırakır. Hurdacı Usta hurdayı 🪙 ile alır.
+   - Parça: henüz açılmamış parçayı 🪙 ile erkenden satın alabilirsin.
+   - 🪙 yine saklanmaz: kazanç - harcama, pazar işlemleri S.pazar'da (imzalı).
+   - Kayıt imzası: her kaydedişte profil imzalanır; tablet kaydı elle değiştirilirse fark edilir.
+   ========================================================= */
+const HURDA_FIYAT = 15;
+const pazarK = () => { if(!S) return {al:{}, satilan:0, satKazanc:0}; S.pazar = S.pazar || {al:{}, satilan:0, satKazanc:0}; S.pazar.al = S.pazar.al || {}; return S.pazar; };
+const biteBina = () => typeof S_BINA==='undefined' ? 0 : S_BINA.filter((b, i)=>sBinaDurum(i).durum==='bitti' && !ustaAktif()).length;
+const hurdaToplam = () => (typeof arizaCozulen==='function' ? arizaCozulen() : 0) + biteBina();
+const hurdaVar = () => Math.max(0, hurdaToplam() - pazarK().satilan);
+const parcaFiyat = pc => pc.bina ? 220 : 120;
+const pazarAlinan = () => Object.values(pazarK().al).reduce((t, f)=>t + (+f||0), 0);
+
+/* 🪙 hesabına pazar girer */
+{ const _kz = sKazanc; sKazanc = function(){ const k = _kz(); if(!S) return k; const P_ = pazarK(); return k + (P_.satKazanc||0) - pazarAlinan(); }; }
+/* pazardan alınan parça açıktır (parcalar.js parcaAcik içinde pazarAldi) */
+const pazarAldi = pc => !!(S && S.pazar && S.pazar.al && S.pazar.al[pc.id]);
+
+function pazarAc(){
+  const P_ = pazarK(), para = sPara(), h = hurdaVar();
+  const satilik = PARCA.filter(pc=>!parcaAcik(pc) && !pazarAldi(pc));
+  const kart = pc => { const f = parcaFiyat(pc), yeter = para >= f;
+    return `<div class="pzK">${pc.img()}<b>${esc(pc.ad)}</b><button class="${yeter?'go':'alt'}" data-act="pzal" data-id="${pc.id}" ${yeter?'':'disabled'}>${SCOIN} ${f}</button></div>`; };
+  sheet('🏪 Hurdacı Usta pazarı', `<div class="pzUst"><span style="font-size:46px">👴</span><p><b>Hurdacı Usta:</b> "Bozuk parçaların varsa getir, para vereyim. Vaktinden önce parça istersen bende var, ama pahalı!"</p></div>
+    <div class="sCuzdan">${SCOIN} <b>${para}</b> <small>♻️ Hurdan: <b>${h}</b> · her biri ${HURDA_FIYAT} ${SCOIN}</small></div>
+    <h3 class="rafB">♻️ Hurda sat</h3>
+    <p class="say"><small>Çözdüğün her arıza ve bitirdiğin her bina 1 hurda bırakır.</small></p>
+    <button class="${h?'go':'alt'}" data-act="pzsat" ${h?'':'disabled'} style="width:100%">${h ? `♻️ ${h} hurdayı sat · +${h*HURDA_FIYAT} ${SCOIN}` : 'Henüz hurdan yok'}</button>
+    <h3 class="rafB">🛒 Erken parça al</h3>
+    ${satilik.length ? `<div class="pzRaf">${satilik.map(kart).join('')}</div>` : '<p>Bütün parçaların açık, alacak bir şey kalmadı! 🏆</p>'}`);
+}
+EXTRA.spazar = () => pazarAc();
+EXTRA.pzsat = () => { const P_ = pazarK(), h = hurdaVar(); if(!h) return; P_.satilan += h; P_.satKazanc = (P_.satKazanc||0) + h*HURDA_FIYAT; save(); closeSheet(); toast(`♻️ ${h} hurda satıldı: +${h*HURDA_FIYAT} ${SCOIN}`); pazarAc(); if(ctx.view==='home') render(); };
+EXTRA.pzal = t => { const pc = PARCA.find(p=>p.id===t.dataset.id); if(!pc) return; const f = parcaFiyat(pc);
+  if(sPara() < f) return toast(`${SCOIN} Yetmiyor. Görev yap, arıza çöz, hurda sat!`);
+  pazarK().al[pc.id] = f; save(); closeSheet(); toast(`🛒 <b>${esc(pc.ad)}</b> artık senin! Atölyede kullanabilirsin.`); pazarAc(); if(ctx.view==='home') render(); };
+
+/* çantaya pazar düğmesi */
+{ const _ca = EXTRA.scanta; EXTRA.scanta = () => { _ca(); const c = document.querySelector('#sheet .sCuzdan'); if(c) c.insertAdjacentHTML('afterend', '<button class="go" data-act="spazar" style="width:100%;margin:6px 0">🏪 Hurdacı Usta pazarına git</button>'); }; }
+
+/* ---------- KAYIT İMZASI ---------- */
+// cyrb53: kısa, hızlı özet. Gizli değil; amaç kazara/elle değiştirmeyi fark etmek (asıl koruma ileride sunucuda).
+function kayitOzet(str, seed=0x5A61){ let h1 = 0xdeadbeef ^ seed, h2 = 0x41c6ce57 ^ seed;
+  for(let i=0, ch; i<str.length; i++){ ch = str.charCodeAt(i); h1 = Math.imul(h1 ^ ch, 2654435761); h2 = Math.imul(h2 ^ ch, 1597334677); }
+  h1 = Math.imul(h1 ^ (h1>>>16), 2246822507) ^ Math.imul(h2 ^ (h2>>>13), 3266489909); h2 = Math.imul(h2 ^ (h2>>>16), 2246822507) ^ Math.imul(h1 ^ (h1>>>13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1>>>0)).toString(36); }
+const IMZA_TUZ = 'atolye-sehir-v1';
+const imzaAlanlari = p => JSON.stringify([p.id, p.done||{}, p.sehir||{}, p.pazar||{}, p.ariza||{}, p.garaj||{}, p.sinav||{}]);
+const profilImza = p => kayitOzet(IMZA_TUZ + imzaAlanlari(p));
+function imzaKontrol(){
+  let bozuk = [];
+  Object.values(G.profiller||{}).forEach(p=>{
+    if(!p.imza){ p.imza = profilImza(p); return; }   // eski kayıt: ilk kez imzala
+    if(p.imza !== profilImza(p)){ if(p.pazar){ p.pazar.satilan = Math.max(0, +p.pazar.satilan||0); p.pazar.satKazanc = p.pazar.satilan * HURDA_FIYAT; Object.keys(p.pazar.al||{}).forEach(k=>{ const pc = PARCA.find(x=>x.id===k); if(!pc) delete p.pazar.al[k]; else p.pazar.al[k] = parcaFiyat(pc); }); }   // elle yazılan 🪙 geçersiz
+      p.imzaBozuk = (p.imzaBozuk||0) + 1; p.imzaBozukT = new Date().toISOString(); p.imza = profilImza(p); bozuk.push(p); }
+  });
+  return bozuk;
+}
+{ const _sg = saveG; saveG = function(){ Object.values(G.profiller||{}).forEach(p=>{ p.imza = profilImza(p); }); return _sg(); }; }
+/* açılışta bir kez: elle değiştirilmiş kayıt var mı? */
+{ const bozuk = imzaKontrol(); try{ localStorage.setItem('atolye-v2', JSON.stringify(G)); }catch(e){}
+  if(bozuk.length) setTimeout(()=>toast('⚠️ Kayıt elle değiştirilmiş görünüyor. Bu, veli panelinde not edildi.'), 1500); }
+/* veli panelinde göster */
+{ const _pv = parentView; parentView = function(){ let h = _pv();
+  const b = Object.values(G.profiller||{}).filter(p=>p.imzaBozuk);
+  if(b.length) h = h.replace('<h3', `<div class="msg bad" style="margin:12px 0">⚠️ Kaydı elle değiştirilmiş kullanıcı: ${b.map(p=>`<b>${esc(p.name||'İsimsiz')}</b> (${p.imzaBozuk} kez, son ${new Date(p.imzaBozukT).toLocaleDateString('tr-TR')})`).join(', ')}. Puanlar ve paralar her açılışta ilerlemeden yeniden hesaplanır.</div><h3`);
+  return h; }; }
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.pzUst{display:flex;gap:12px;align-items:center;background:#fff6dc;border:2px solid #F2B705;border-radius:16px;padding:8px 12px;margin-bottom:10px}.pzUst p{margin:0}
+.pzRaf{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px}
+.pzK{display:flex;flex-direction:column;align-items:center;gap:6px;border:2px solid #dfe6e7;border-radius:16px;padding:8px;text-align:center}
+.pzK .pimg{width:100%;height:86px}.pzK b{font-size:14px}.pzK button{width:100%}
+html.gece .pzUst{background:#2c2a1d}
+</style>`);
 
 </script>
 <script>
