@@ -4781,10 +4781,15 @@ const SEHIR_IMG = {"apart-balkon-1":"data:image/webp;base64,UklGRuoWAABXRUJQVlA4
    - Yolda arabalar, kaldırımda insanlar; gece modunda pencereler ve lambalar yanar.
    - Sürükle: kaydır · tekerlek / iki parmak / ± düğmeleri: yakınlaştır.
    ========================================================= */
-const SH = {gx:5, gy:6, adim:[150, 75], resim:384, zeminDy:52.5};
-const S_BINA = [   // yapım sırası: [gx, gy, bina]
-  [1,1,'kirevi'], [3,1,'kafe'], [0,1,'villa'], [4,1,'park'], [1,2,'apart-balkon'], [3,2,'okul'], [1,4,'apart-cam'], [3,4,'fabrika'],
+/* 14 Ara 2026 (sahip): şehir ORTADAN büyür. 9×9 ızgara, ortada kavşak (4,4); halka = level.
+   Level N iken merkeze N halka uzaklığa kadar açık; kalan bölgeler bulutlu. Açık bölgedeki kurulmamış bina gri silüet. */
+const SH = {gx:9, gy:9, adim:[150, 75], resim:384, zeminDy:52.5, orta:4};
+const S_BINA = [   // yapım sırası (kayıttaki numaralar değişmez): [gx, gy, bina] — halka = binanın level'ı
+  [3,3,'kirevi'], [5,3,'kafe'], [3,5,'villa'], [6,3,'park'], [2,5,'apart-balkon'], [1,3,'okul'], [7,5,'apart-cam'], [8,3,'fabrika'],
 ];
+const sHalka = (gx, gy) => Math.max(Math.abs(gx - SH.orta), Math.abs(gy - SH.orta));
+const sAcikHalka = () => ustaAktif() ? 99 : sLevel();
+const sYolMu = (gx, gy) => gx === SH.orta || gy === SH.orta;
 const S_SUS = [[0,2,'cim'],[4,2,'cim'],[0,4,'cim'],[4,4,'cim'],[0,5,'cim'],[1,5,'cim'],[3,5,'cim'],[4,5,'cim']];
 // Her binanın şartı: level + parça + 🪙. İnşaat başlatılınca 3 durak bitirince tamamlanır.
 const BINA_BILGI = {
@@ -4851,13 +4856,15 @@ function sSiradaki(){
 function sehirView(){
   const kare = (gx, gy, ad, ek='', data='') => { const [x, y] = sNokta(gx, gy), kar = sGece() && typeof SEHIR_IMG !== 'undefined' && !SEHIR_IMG[ad + '-gece'] ? ' karanlik' : ''; return `<img class="sKaro ${ek}${kar}" src="${sImg(ad)}" alt="" draggable="false" ${data} style="left:${x - SH.resim/2}px;top:${y - SH.zeminDy - SH.resim/2}px;z-index:${(gx - gy + 10) * 10}">`; };
   let h = '', et = ''; S_SAHA.length = 0;
+  const acik = sAcikHalka(); let bulut = '';
   for(let gy = 0; gy < SH.gy; gy++) for(let gx = 0; gx < SH.gx; gx++){
-    if(gy === 0 || gy === 3){ h += kare(gx, gy, gx === 2 ? 'kavsak' : 'yol-x'); continue; }
-    if(gx === 2){ h += kare(gx, gy, 'yol-y'); continue; }
+    const kapali = sHalka(gx, gy) > acik;
+    if(kapali){ const [x, y] = sNokta(gx, gy); bulut += `<div class="sBulut" style="left:${x}px;top:${y - 10}px;--d:${((gx * 7 + gy * 3) % 5) * 0.6}s"></div>`; }
+    if(sYolMu(gx, gy)){ h += kare(gx, gy, gx === SH.orta && gy === SH.orta ? 'kavsak' : gy === SH.orta ? 'yol-x' : 'yol-y'); continue; }
     const bi = S_BINA.findIndex(b => b[0] === gx && b[1] === gy);
-    if(bi < 0){ h += kare(gx, gy, sLevel() >= 3 || gy < 3 ? 'cim' : 'kilitli'); continue; }
+    if(bi < 0 || kapali){ h += kare(gx, gy, 'cim'); continue; }
     const b = S_BINA[bi][2], d = sBinaDurum(bi), [x, y] = sNokta(gx, gy);
-    if(d.durum === 'kilit' || d.durum === 'hazir'){ h += kare(gx, gy, 'kilitli', d.durum === 'hazir' ? 'sirada' : '', `data-act="sbina" data-i="${bi}"`);
+    if(d.durum === 'kilit' || d.durum === 'hazir'){ h += kare(gx, gy, 'cim') + kare(gx, gy, b + '-5', 'sSiluet' + (d.durum === 'hazir' ? ' sirada' : ''), `data-act="sbina" data-i="${bi}"`);
       const ilk = d.eksik && d.eksik.find(e => e.t !== 'mesgul');
       et += d.durum === 'hazir' ? `<div class="sEtiket sira" style="left:${x}px;top:${y - 70}px">🏗️ ${BINA_BILGI[b].ad} kurulabilir!</div>` : `<div class="sEtiket kilit" style="left:${x}px;top:${y - 70}px">🔒 ${ilk ? ilk.y : BINA_BILGI[b].ad}</div>`; continue; }
     const so = sSorun(bi);
@@ -4867,7 +4874,9 @@ function sehirView(){
     if(d.durum === 'insaat') et += `<div class="sEtiket" style="left:${x}px;top:${y - 150}px">🚧 ${BINA_BILGI[b].ad} · ${d.kalan} durak</div><div class="sToz" style="left:${x - 30}px;top:${y - 20}px">💨</div><div class="sCekic" style="left:${x + 20}px;top:${y - 70}px">🔨</div>`;
 
   }
-  const [mx, my] = sNokta(2.5, 1.5);
+  if(acik < 4){ const r = acik + 1, [x, y] = sNokta(SH.orta - r + 0.6, SH.orta + r - 0.6); bulut += `<div class="sBulutYazi" style="left:${x}px;top:${y - 30}px">☁️ Yeni bölge · ⭐ Level ${r} olunca açılır</div>`; }
+  h += bulut;
+  const [mx, my] = sNokta(3.2, 3.72);
   const muh = `<div class="sMuh" id="sMuh" style="left:${mx}px;top:${my}px">${avatarSVG(S.avatar, {id:'sm'})}<span>⛑️</span></div>`;
   const u = sSiradaki(), lv = sLevel(), hi = Math.min(HARITALAR.length - 1, lv - 1), H = HARITALAR[hi];
   const xp = H ? H.duraklar.filter(durakBitti).length / H.duraklar.length : 1;
@@ -4950,9 +4959,10 @@ EXTRA.scanta = () => {
 const SK = {x:null, y:0, z:0.62, drag:null, surukle:false, pinch:null};
 function sUygula(){ const d = document.getElementById('sDunya'); if(d) d.style.transform = `translate(${SK.x}px,${SK.y}px) scale(${SK.z})`; }
 function sOrtala(){ const k = document.getElementById('sehir'); if(!k) return; const w = k.clientWidth, h = k.clientHeight;
-  const dar = w < 700, [cx, cy] = sNokta(dar ? 1.6 : 2, dar ? 1.6 : 2.5); SK.z = Math.max(dar ? 0.5 : 0.32, Math.min(1.1, Math.min(w / 1450, h / 900) * 1.05)); SK.x = w / 2 - cx * SK.z; SK.y = h / 2 - (cy - 60) * SK.z; sUygula(); }
+  const dar = w < 700, r = Math.min(4, sAcikHalka()), [cx, cy] = sNokta(SH.orta, SH.orta), gen = dar ? (2 * r + 1) * 300 + 60 : (2 * r + 2) * 300 + 200, yuk = (2 * r + 2) * 150 + 420;
+  SK.z = Math.max(0.22, Math.min(1.1, Math.min(w / gen, h / yuk) * (dar ? 1.25 : 1.05))); SK.x = w / 2 - cx * SK.z; SK.y = h / 2 - (cy - 60) * SK.z; sUygula(); }
 EXTRA.szoom = t => { const d = +t.dataset.d; if(!d){ sOrtala(); return; } const k = document.getElementById('sehir'), w = k.clientWidth / 2, h = k.clientHeight / 2, z0 = SK.z;
-  SK.z = Math.max(0.3, Math.min(1.6, SK.z * (d > 0 ? 1.25 : 0.8))); SK.x = w - (w - SK.x) * SK.z / z0; SK.y = h - (h - SK.y) * SK.z / z0; sUygula(); };
+  SK.z = Math.max(0.2, Math.min(1.6, SK.z * (d > 0 ? 1.25 : 0.8))); SK.x = w - (w - SK.x) * SK.z / z0; SK.y = h - (h - SK.y) * SK.z / z0; sUygula(); };
 document.addEventListener('pointerdown', e => { if(ctx.view !== 'home' || !e.target.closest || !e.target.closest('#sehir') || e.target.closest('.sRail,.sZoom,.sSira,.sUst')) return;
   SK.drag = {x:e.clientX, y:e.clientY, ox:SK.x, oy:SK.y}; SK.surukle = false; });
 document.addEventListener('pointermove', e => { if(!SK.drag) return; const dx = e.clientX - SK.drag.x, dy = e.clientY - SK.drag.y;
@@ -4961,20 +4971,20 @@ document.addEventListener('pointerup', () => { SK.drag = null; setTimeout(() => 
 document.addEventListener('click', e => { if(SK.surukle && e.target.closest && e.target.closest('#sDunya')){ e.stopPropagation(); e.preventDefault(); } }, true);
 document.addEventListener('wheel', e => { if(ctx.view !== 'home' || !e.target.closest || !e.target.closest('#sehir')) return; e.preventDefault();
   const k = document.getElementById('sehir').getBoundingClientRect(), px = e.clientX - k.left, py = e.clientY - k.top, z0 = SK.z;
-  SK.z = Math.max(0.3, Math.min(1.6, SK.z * (e.deltaY < 0 ? 1.12 : 0.9))); SK.x = px - (px - SK.x) * SK.z / z0; SK.y = py - (py - SK.y) * SK.z / z0; sUygula(); }, {passive:false});
+  SK.z = Math.max(0.2, Math.min(1.6, SK.z * (e.deltaY < 0 ? 1.12 : 0.9))); SK.x = px - (px - SK.x) * SK.z / z0; SK.y = py - (py - SK.y) * SK.z / z0; sUygula(); }, {passive:false});
 document.addEventListener('touchstart', e => { if(ctx.view === 'home' && e.touches.length === 2 && e.target.closest && e.target.closest('#sehir')){ SK.drag = null; SK.pinch = {d: Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY), z:SK.z, x:SK.x, y:SK.y}; } }, {passive:true});
 document.addEventListener('touchmove', e => { if(!SK.pinch || e.touches.length !== 2) return; const d = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
   const k = document.getElementById('sehir'); if(!k) return; const r = k.getBoundingClientRect(), px = (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left, py = (e.touches[0].clientY + e.touches[1].clientY) / 2 - r.top;
-  const z = Math.max(0.3, Math.min(1.6, SK.pinch.z * d / SK.pinch.d)); SK.x = px - (px - SK.pinch.x) * z / SK.pinch.z; SK.y = py - (py - SK.pinch.y) * z / SK.pinch.z; SK.z = z; sUygula(); }, {passive:true});
+  const z = Math.max(0.2, Math.min(1.6, SK.pinch.z * d / SK.pinch.d)); SK.x = px - (px - SK.pinch.x) * z / SK.pinch.z; SK.y = py - (py - SK.pinch.y) * z / SK.pinch.z; SK.z = z; sUygula(); }, {passive:true});
 document.addEventListener('touchend', () => { SK.pinch = null; });
 
 /* ---------- canlılık: arabalar, insanlar, mühendis ---------- */
 const S_SAHA = [];   // inşaattaki binalar (her çizimde yenilenir)
 const S_ARAC = [ // [görsel, yol: 'x'|'y', sıra (gy ya da gx), yön +1/-1, hız (ızgara/sn), başlangıç]
-  ['taksi','x',0,1,0.55,0], ['araba-kirmizi','x',0,-1,0.45,2.5], ['otobus','x',3,1,0.32,1], ['araba-mavi','x',3,-1,0.5,3.5],
-  ['polis','y',2,1,0.45,0.5], ['kamyon','y',2,-1,0.35,4], ['araba-mavi','y',2,1,0.45,3.2],
+  ['taksi','x',4,1,0.55,0], ['araba-kirmizi','x',4,-1,0.45,2.5], ['otobus','x',4,1,0.32,5], ['araba-mavi','x',4,-1,0.5,6.5],
+  ['polis','y',4,1,0.45,0.5], ['kamyon','y',4,-1,0.35,4], ['araba-mavi','y',4,1,0.45,7.2],
 ];
-const S_INSAN = Array.from({length:9}, (_, i) => ({yol: i % 2 ? 'x' : 'y', sira: i % 2 ? (i % 4 === 1 ? 0 : 3) : 2, yan: i % 3 ? 1 : -1, yon: i % 3 ? 1 : -1, hiz: 0.08 + (i % 4) * 0.02, bas: i * 0.7, renk: ['#E0352B','#2463D1','#2E9E5B','#F2B705','#9b7ede'][i % 5]}));
+const S_INSAN = Array.from({length:9}, (_, i) => ({yol: i % 2 ? 'x' : 'y', sira: 4, yan: i % 3 ? 1 : -1, yon: i % 3 ? 1 : -1, hiz: 0.08 + (i % 4) * 0.02, bas: i * 0.7, renk: ['#E0352B','#2463D1','#2E9E5B','#F2B705','#9b7ede'][i % 5]}));
 let sRaf = 0, sT0 = 0;
 function sCanlan(){
   const kap = document.getElementById('sAraclar'); if(!kap) return;
@@ -4998,7 +5008,7 @@ function sCanlan(){
     });
     S_SAHA.forEach((s, k) => {
       const v = document.getElementById('sv' + k); if(v){ const fr = Math.floor(t / 0.7) % 8; if(v.dataset.f != fr){ v.src = SEHIR_IMG['vinc-' + fr]; v.dataset.f = fr; } }
-      const yol = s.gy === 1 ? 0 : 3, yon = s.gy > yol ? 1 : -1;            // en yakın yol satırı
+      const yol = SH.orta, yon = s.gy > yol ? 1 : -1;            // yol satırı (şehrin ortasından geçer)
       const koy = (ad, u, w, y2) => { const el = document.getElementById('sm' + k + ad); if(!el) return; const [x, y] = sNokta(u, w);
         if(el.dataset.s !== y2){ el.src = SEHIR_IMG[ad + '-' + y2]; el.dataset.s = y2; } el.style.transform = `translate(${x - 48}px,${y - 10 - 48}px)`; el.style.zIndex = Math.round((u - w + 10) * 10 + 7); };
       const p1 = (Math.sin(t * 0.9) + 1) / 2, d1 = Math.cos(t * 0.9) >= 0 ? 'SE' : 'NW';
@@ -5007,7 +5017,7 @@ function sCanlan(){
       koy('damper', s.gx + 0.28, yol + (s.gy - yol) * 0.15 + (s.gy - yol) * 0.55 * q, ileri ? 'NE' : 'SW');
       const p3 = (Math.sin(t * 0.5 + 1) + 1) / 2; koy('mikser', s.gx - 0.3 + p3 * 0.25, s.gy + 0.3 * yon, Math.cos(t * 0.5 + 1) >= 0 ? 'SE' : 'NW');
     });
-    const m = document.getElementById('sMuh'); if(m){ const k = (Math.sin(t / 4) + 1) / 2, [x, y] = sNokta(0.9 + k * 2.4, 0.72); m.style.left = x + 'px'; m.style.top = y + 'px'; m.style.zIndex = Math.round((0.9 + k * 2.4 - 0.72 + 10) * 10 + 8); }
+    const m = document.getElementById('sMuh'); if(m){ const k = (Math.sin(t / 4) + 1) / 2, [x, y] = sNokta(2.6 + k * 2.8, 3.72); m.style.left = x + 'px'; m.style.top = y + 'px'; m.style.zIndex = Math.round((2.6 + k * 2.8 - 3.72 + 10) * 10 + 8); }
     sRaf = requestAnimationFrame(tick);
   };
   sRaf = requestAnimationFrame(tick);
@@ -5023,6 +5033,14 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .sDunya{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 .sKaro{position:absolute;width:384px;height:384px;max-width:none;pointer-events:none}
 .sKaro[data-act]{pointer-events:auto;cursor:pointer;-webkit-mask:radial-gradient(ellipse 46% 40% at 50% 58%,#000 98%,transparent 100%);mask:radial-gradient(ellipse 46% 40% at 50% 58%,#000 98%,transparent 100%)}
+.sKaro.sSiluet{filter:grayscale(1) brightness(1.15) contrast(.55);opacity:.55}.sKaro.sSiluet.sirada{opacity:.8;filter:grayscale(.6) contrast(.8)}
+.sBulut{position:absolute;width:330px;height:180px;transform:translate(-50%,-50%);z-index:880;pointer-events:none;border-radius:50%;
+  background:radial-gradient(ellipse 50% 50% at 50% 55%,rgba(255,255,255,.98) 0 55%,rgba(255,255,255,.85) 68%,rgba(255,255,255,0) 100%);animation:sBulutK 7s ease-in-out var(--d,0s) infinite alternate}
+.sBulut::before,.sBulut::after{content:'';position:absolute;border-radius:50%;background:radial-gradient(circle,#fff 0 55%,rgba(255,255,255,0) 72%)}
+.sBulut::before{width:170px;height:150px;left:40px;top:-30px}.sBulut::after{width:150px;height:130px;right:40px;top:-18px}
+@keyframes sBulutK{from{margin-left:-12px}to{margin-left:12px}}
+.sehir.gece .sBulut{filter:brightness(.72)}
+.sBulutYazi{position:absolute;transform:translate(-50%,-50%);z-index:960;background:#fff;border:3px solid #17262B;border-radius:999px;padding:6px 16px;font-weight:900;font-size:22px;white-space:nowrap;pointer-events:none;box-shadow:0 4px 0 #17262B33}
 .sKaro.insaat{animation:sTitre 2.4s ease-in-out infinite}@keyframes sTitre{0%,100%{transform:translateY(0)}50%{transform:translateY(-2px)}}
 body.sehirAcik .veil{align-items:center;padding:10px}body.sehirAcik .sheet{border-radius:24px;border-bottom:3px solid #17262B;max-height:88vh;animation:sOrta .22s ease}@keyframes sOrta{from{transform:scale(.92);opacity:0}to{transform:none;opacity:1}}.sVinc{pointer-events:none}.sKaro.arizali{animation:sAriza 1s ease-in-out infinite}@keyframes sAriza{0%,100%{filter:none}50%{filter:drop-shadow(0 0 14px #ff2a2a) sepia(.4) saturate(2) hue-rotate(-20deg)}}.sEtiket.sorun{background:#E0352B;color:#fff;animation:sZip 1s ease-in-out infinite}.sDuman{position:absolute;z-index:899;font-size:30px;animation:sToz 1.2s ease-out infinite;pointer-events:none}.sBozukR{animation:sAriza 1s infinite}.sKaro.karanlik{filter:brightness(.5) saturate(.8)}.sKaro.sirada{filter:drop-shadow(0 0 10px #ffd000)}
 .sEtiket{position:absolute;transform:translate(-50%,-100%);z-index:900;background:#fff;border:2px solid #17262B;border-radius:999px;padding:3px 10px;font-weight:800;font-size:15px;color:#17262B;white-space:nowrap;box-shadow:0 3px 8px rgba(0,0,0,.25);pointer-events:none}
