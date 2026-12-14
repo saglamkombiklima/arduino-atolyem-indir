@@ -4287,17 +4287,12 @@ const YER_ATLA = {acemi:0, ehiste:3, bilgili:5, usta:8};   // Harita 1'de ⭐ sa
 const DUZEY_SIRA = ['acemi','ehiste','bilgili','usta'];
 const karistir = a => { const b = a.slice(); for(let i=b.length-1;i>0;i--){ const j = Math.floor(Math.random()*(i+1)); [b[i],b[j]] = [b[j],b[i]]; } return b; };
 
-function arsaGerekli(){ return S && S.avDone && !S.usta && !S.arsa; }
-function duzeyGerekli(){ return S && S.avDone && !S.usta && S.arsa && !S.duzey; }
+// 14 Ara 2026 (sahip): arsa seçimi ve Arsam kaldırıldı; ilerleme yalnız şehirde. Düzey testi kalır.
+function arsaGerekli(){ return false; }
+function duzeyGerekli(){ return S && S.avDone && !S.usta && !S.duzey; }
 
-VIEWS.arsa = () => topBar(false) + `<div class="arsaSec">
-  <div class="arsaUst">${avatarSVG(S.avatar,{anim:1,id:'ar'})}<div><h2>👷 Mühendis ${esc(S.name)}, boş bir arsan var!</h2><p class="say">Üstüne ne kuralım? Her bitirdiğin proje arsana yeni bir şey ekleyecek.</p></div></div>
-  <div class="arsaGrid">${ARSALAR.map(a=>`<button class="arsaKart" data-act="arsasec" data-k="${a.k}"><span class="ae">${a.e}</span><b>${a.ad}</b><small>${a.t}</small></button>`).join('')}</div>
-  <p><small>İstediğin zaman ⚙️ Ayarlar'dan değiştirebilirsin.</small></p></div>`;
-EXTRA.arsasec = t => { S.arsa = t.dataset.k; if(!S.duzey && Object.keys(S.done||{}).length) S.duzey = 'mevcut'; save(); logit('Arsa seçildi: '+arsaBul(S.arsa).ad); ctx = {view: S.duzey ? 'home' : 'duzey', help:{}}; render(); };
-
-VIEWS.duzey = () => { const a = arsaBul(S.arsa); return topBar(false) + `<div class="arsaSec">
-  <div class="arsaUst"><span class="ae buyuk">${a.e}</span><div><h2>Harika, bir ${a.ad.toLowerCase()} kuracağız!</h2><p class="say">Arduino'yu daha önce kullandın mı?</p></div></div>
+VIEWS.duzey = () => { return topBar(false) + `<div class="arsaSec">
+  <div class="arsaUst"><span class="ae buyuk">🏙️</span><div><h2>Harika, kendi şehrini kuracağız!</h2><p class="say">Arduino'yu daha önce kullandın mı?</p></div></div>
   <div class="duzeyGrid">${DUZEYLER.map(d=>`<button class="arsaKart" data-act="duzeysec" data-k="${d.k}"><span class="ae">${d.e}</span><b>${d.ad}</b><small>${d.t}</small></button>`).join('')}</div>
   <p><small>Acemi değilsen 5 kısa soru soracağım. Sınav değil, sana en iyi başlangıcı bulmak için. 🙂</small></p></div>`; };
 EXTRA.duzeysec = t => {
@@ -4328,20 +4323,18 @@ function duzeyBitir(secilen, sonuc, dogru, toplam){
   const atla = HARITALAR[0].duraklar.filter(u=>!/^s/.test(u)).slice(0, YER_ATLA[sonuc]);
   atla.forEach(u=>{ if(!S.done[u]){ S.done[u] = true; (S.yerlesAtla = S.yerlesAtla || []).push(u); } });
   save(); logit('Düzey: '+sonuc+(toplam?` (${dogru}/${toplam})`:''));
-  const a = arsaBul(S.arsa), d = DUZEYLER.find(x=>x.k===sonuc);
+  const d = DUZEYLER.find(x=>x.k===sonuc);
   ctx = {view:'home', help:{}}; render(); confetti && confetti();
-  sheet(`${a.e} ${a.ad} mühendisi hazır!`, `<p style="font-size:20px">${toplam?`${toplam} sorudan <b>${dogru}</b> doğru. `:''}Senin için en iyi başlangıç: <b>${d.e} ${d.ad}</b>.</p>
-    ${atla.length ? `<p>Bildiğin ${atla.length} durağı ⭐ ile geçtim. İstersen dönüp yine yapabilirsin. Harita sonundaki sınavı ise herkes çözer.</p>` : '<p>En baştan, adım adım gideceğiz. Her proje arsana yeni bir şey ekleyecek!</p>'}
+  sheet(`🏙️ Şehrin mühendisi hazır!`, `<p style="font-size:20px">${toplam?`${toplam} sorudan <b>${dogru}</b> doğru. `:''}Senin için en iyi başlangıç: <b>${d.e} ${d.ad}</b>.</p>
+    ${atla.length ? `<p>Bildiğin ${atla.length} durağı ⭐ ile geçtim. İstersen dönüp yine yapabilirsin. Harita sonundaki sınavı ise herkes çözer.</p>` : '<p>En baştan, adım adım gideceğiz. Her proje şehrine yeni bir şey ekleyecek!</p>'}
     <p>👷 İlk iş emrin haritada seni bekliyor.</p>`);
 }
 /* ilk açılışta sırayla sor: karakter → arsa → düzey (eski kullanıcıda ilerleme varsa düzey sorulmaz) */
 AFTER.push(()=>{
   if(!S || S.usta || !S.avDone) return;
-  if(S.arsa && !S.duzey && Object.keys(S.done||{}).length){ S.duzey = 'mevcut'; save(); }
-  if(['home','map'].includes(ctx.view) && (arsaGerekli() || duzeyGerekli())){ ctx = {view: arsaGerekli() ? 'arsa' : 'duzey', help:{}}; closeSheet && closeSheet(); render(); }
+  if(!S.duzey && Object.keys(S.done||{}).length){ S.duzey = 'mevcut'; save(); }
+  if(['home','map'].includes(ctx.view) && duzeyGerekli()){ ctx = {view:'duzey', help:{}}; closeSheet && closeSheet(); render(); }
 });
-/* ayarlar: arsayı değiştir */
-EXTRA.arsadegis = () => { closeSheet(); ctx = {view:'arsa', help:{}}; render(); };
 
 document.head.insertAdjacentHTML('beforeend', `<style>
 .arsaSec{max-width:1100px;margin:0 auto;padding:14px}
@@ -4355,149 +4348,7 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .yerIlerleme span{flex:1;height:10px;border-radius:6px;background:#dfe6e7}.yerIlerleme .ok{background:#2E9E5B}.yerIlerleme .now{background:var(--yellow)}
 html.gece .arsaKart{background:#1b2a2e;border-color:#2d4247;box-shadow:0 5px 0 #2d4247}
 </style>`);
-AFTER.push(()=>{ if(ctx.view!=='parent' || !S || document.getElementById('arsaBilgi')) return; const t = document.querySelector('.top'); if(!t) return; const a = arsaBul(S.arsa), d = DUZEYLER.find(x=>x.k===S.duzey); t.insertAdjacentHTML('afterend', `<div class="panel" id="arsaBilgi" style="margin:10px auto;max-width:1100px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="ae">${S.arsa?a.e:'🏗️'}</span><div><b>${esc(S.name)}: ${S.arsa?a.ad+' mühendisi':'arsa seçilmedi'}</b><br><small>Düzey: ${d?d.e+' '+d.ad:'—'}${S.duzeyTest&&S.duzeyTest.toplam?' · yerleştirme '+S.duzeyTest.dogru+'/'+S.duzeyTest.toplam:''}</small></div><span class="grow"></span><button class="alt" data-act="arsadegis">🏗️ Arsayı değiştir</button></div>`); });
-
-</script>
-<script>
-/* =========================================================
-   ARSAM (aşama 2): çocuğun karakteri seçtiği arsanın mühendisi.
-   Her biten durak arsayı büyütür (10 yapı). Sensör düğmeleri gerçek sensör gibi:
-   gece olunca ışıklar yanar, sıcakta mühendis terler ve fan döner, biri gelince kapı açılır.
-   ========================================================= */
-const YAPILAR = {   // dışarıdan içeriye: sokak → giriş (şifreli kilit) → bahçe/alan → içeri. [emoji, ad, tip, bölge, hayat]
-stadyum: [['💡','Sokak lambaları','isik','Sokak','Stada giden yol aydınlandı, taraftarlar akşam güvenle geliyor.'],['🚧','Turnike','kapi','Giriş','Biletli taraftar yaklaşınca turnike açılıyor.'],['🔐','Şifreli personel kapısı','kilit','Giriş','Görevliler şifreyle giriyor; yanlış şifrede alarm çalıyor.'],['🟩','Çim saha','','Saha','Saha hazır, ilk antrenman başladı.'],['💦','Çim sulama','su','Saha','Çim kuruyunca kendiliğinden sulanıyor.'],['💡','Projektörler','isik','Saha','Hava kararınca saha gündüz gibi aydınlanıyor.'],['🪑','Tribün','','Saha','Taraftarlar yerini aldı.'],['📟','Skorbord','isik','Saha','Goller tabelaya yazılıyor.'],['📢','Gol sireni','ses','Saha','Gol olunca siren çalıyor.'],['🌀','Soyunma odası fanı','fan','İçeri','Oyuncular devre arasında serinliyor.']],
-villa:   [['💡','Sokak lambası','isik','Sokak','Villanın önündeki sokak aydınlandı.'],['🚗','Garaj park sensörü','kapi','Sokak','Araba yaklaşınca garaj kapısı açılıyor.'],['🧱','Bahçe duvarı','','Çevre','Arsanın sınırı çizildi, bahçe korunuyor.'],['🔐','Şifreli bahçe kapısı','kilit','Giriş','Doğru şifreyle açılıyor; yanlışta alarm çalıyor.'],['💡','Bahçe lambası','isik','Bahçe','Akşam bahçe yolu kendiliğinden aydınlanıyor.'],['🌷','Saksı sulama','su','Bahçe','Çiçekler susayınca sulanıyor.'],['🏠','Ev','','Ev','Ev bitti, aile taşındı!'],['🔔','Kapı zili','ses','Giriş','Misafir gelince zil çalıyor.'],['🪟','Akıllı perde','isik','İçeri','Hava kararınca perde kendiliğinden kapanıyor.'],['🌀','Klima','fan','İçeri','Ev ısınınca klima çalışıyor.']],
-ciftlik: [['💡','Köy yolu lambası','isik','Sokak','Çiftliğe giden yol aydınlandı.'],['🚪','Çiftlik kapısı','kapi','Çevre','Traktör yaklaşınca kapı açılıyor.'],['🔔','Hırsız alarmı','ses','Çevre','Gece biri çite yaklaşırsa alarm çalıyor.'],['🌾','Tarla','','Tarla','İlk tohumlar ekildi.'],['💦','Otonom sulama','su','Tarla','Toprak kuruyunca tarla sulanıyor.'],['🏚️','Ahır','','Ahır','Hayvanlar sıcak bir eve kavuştu.'],['🔐','Şifreli yem deposu','kilit','Ahır','Yem deposu şifreyle açılıyor.'],['💡','Kümes lambası','isik','Ahır','Akşam kümes aydınlanıyor, tavuklar rahat.'],['🌻','Sera','','Sera','Sera kuruldu, kışın da sebze var.'],['🌀','Sera fanı','fan','İçeri','Sera ısınınca fan çalışıyor.']],
-fabrika: [['💡','Sokak aydınlatması','isik','Sokak','Fabrika yolu aydınlandı, gece vardiyası rahat geliyor.'],['🚪','Yükleme kapısı','kapi','Çevre','Kamyon yaklaşınca kapı açılıyor.'],['🔐','Şifreli personel girişi','kilit','Giriş','İşçiler şifreyle giriyor.'],['🏭','Fabrika binası','','Bina','Bina yükseldi, makineler geliyor.'],['💡','Tavan ışıkları','isik','İçeri','Hava kararınca salon aydınlanıyor.'],['⚙️','Konveyör bant','fan','İçeri','Ürünler bantla akıyor.'],['🔢','Ürün sayacı','','İçeri','Her ürün tek tek sayılıyor.'],['🌀','Havalandırma','fan','İçeri','Salon ısınınca havalandırma çalışıyor.'],['🚨','Yangın alarmı','ses','İçeri','Tehlikede alarm çalıyor.'],['🦾','Robot kol','','İçeri','Robot kol ürünleri paketliyor.']],
-otopark: [['💡','Sokak lambası','isik','Sokak','Otopark girişi aydınlandı.'],['🚧','Bariyer','kapi','Giriş','Araba yaklaşınca bariyer kalkıyor.'],['🎫','Bilet makinesi','','Giriş','Her araç biletini alıyor.'],['🔐','Şifreli abone kapısı','kilit','Giriş','Aboneler şifreyle giriyor.'],['🅿️','Park alanı','','Alan','Park yerleri çizildi.'],['🔢','Boş yer sayacı','','Alan','Kaç yer boş, tabelada yazıyor.'],['📏','Park sensörü','ses','Alan','Duvara yaklaşınca bip bip uyarıyor.'],['💡','Aydınlatma','isik','Alan','Hava kararınca otopark aydınlanıyor.'],['🌀','Kapalı otopark fanı','fan','İçeri','Hava ısınınca egzoz dışarı atılıyor.'],['🔌','Şarj istasyonu','isik','İçeri','Elektrikli araçlar şarj oluyor.']],
-supark:  [['💡','Sokak lambaları','isik','Sokak','Su parkının yolu aydınlandı.'],['🚪','Giriş turnikesi','kapi','Giriş','Bilet okutulunca turnike açılıyor.'],['🔐','Şifreli personel kapısı','kilit','Giriş','Cankurtaranlar şifreyle giriyor.'],['🌴','Palmiyeler','','Bahçe','Gölgelikler hazır.'],['🏊','Havuz','','Havuz','İlk havuz doldu!'],['💦','Pompa','su','Havuz','Su temizlenip dönüyor.'],['🌡️','Havuz ısıtıcı','','Havuz','Su soğuyunca ısıtıcı çalışıyor.'],['🛝','Kaydırak','','Havuz','Kaydırak açıldı.'],['💡','Kaydırak ışıkları','isik','Havuz','Akşam kaydırak renkli ışıklarla parlıyor.'],['🔔','Cankurtaran düdüğü','ses','Havuz','Tehlikede düdük çalıyor.']],
-uzay:    [['💡','Pist ışıkları','isik','Dış','Üssün yolu ve pisti aydınlandı.'],['🛰️','Radar','fan','Dış','Radar gökyüzünü tarıyor.'],['🔐','Şifreli giriş kapısı','kilit','Giriş','Astronotlar şifreyle giriyor.'],['🚪','Kapsül kapısı','kapi','Giriş','Astronot yaklaşınca kapı açılıyor.'],['🛸','Hangar','','Üs','Hangar hazır.'],['🔭','Teleskop','','Üs','Yıldızlar izleniyor.'],['🚀','Fırlatma rampası','','Üs','Roket rampaya kondu.'],['🔢','Geri sayım','','Üs','10, 9, 8… geri sayım ekranda.'],['🌀','Soğutma','fan','İçeri','Motorlar ısınınca soğutma çalışıyor.'],['🚨','Alarm','ses','İçeri','Tehlikede alarm çalıyor.']],
-hastane: [['💡','Sokak lambası','isik','Sokak','Hastane yolu aydınlandı.'],['🚑','Ambulans','ses','Sokak','Acil durumda siren çalıyor.'],['🚪','Otomatik kapı','kapi','Giriş','Hasta yaklaşınca kapı açılıyor.'],['🔐','Şifreli ilaç dolabı','kilit','Giriş','İlaçlar şifreyle korunuyor.'],['🏥','Hastane binası','','Bina','Hastane açıldı.'],['🚁','Helikopter pisti','isik','Bina','Gece pist ışıkları yanıyor.'],['💡','Oda ışıkları','isik','İçeri','Akşam odalar aydınlanıyor.'],['🌡️','Ateş ölçer','','İçeri','Hastanın ateşi ölçülüyor.'],['🔔','Çağrı zili','ses','İçeri','Hasta düğmeye basınca hemşireye zil gidiyor.'],['🌀','Havalandırma','fan','İçeri','Odalar ısınınca havalandırma çalışıyor.']],
-lunapark:[['💡','Sokak lambaları','isik','Sokak','Lunaparkın yolu aydınlandı.'],['🎫','Bilet kapısı','kapi','Giriş','Bilet okutulunca kapı açılıyor.'],['🔐','Şifreli kasa','kilit','Giriş','Gişe kasası şifreyle açılıyor.'],['🍿','Mısırcı','','Park','Patlamış mısır kokusu yayıldı.'],['🎠','Atlıkarınca','fan','Park','Atlıkarınca dönüyor.'],['🎡','Dönme dolap','fan','Park','Dönme dolap dönüyor.'],['💡','Işık şovu','isik','Park','Akşam ışık şovu başlıyor.'],['🎯','Atış poligonu','','Park','Hedefler hazır.'],['🔔','Zil','ses','Park','Tur başlarken zil çalıyor.'],['🎢','Hız treni','','Park','Hız treni açıldı!']],
-itfaiye: [['💡','Sokak lambası','isik','Sokak','İstasyonun önü aydınlandı.'],['🚨','Siren','ses','Sokak','Yangında siren çalıyor.'],['🚪','Garaj kapısı','kapi','Giriş','İtfaiye aracı yaklaşınca kapı açılıyor.'],['🔐','Şifreli ekipman odası','kilit','Giriş','Ekipmanlar şifreyle korunuyor.'],['🚒','İtfaiye garajı','','Bina','Garaj hazır, araç içeride.'],['🪜','Merdiven','','Bina','Uzun merdiven takıldı.'],['💦','Su hortumu','su','Bina','Sıcaklık yükselince hortum su püskürtüyor.'],['💡','Projektör','isik','Bina','Gece projektörler yanıyor.'],['🔥','Yangın alarmı','ses','İçeri','Duman algılanınca alarm çalıyor.'],['🌀','Duman fanı','fan','İçeri','Duman dışarı atılıyor.']],
-};
-const YAPI_ESIK = [1,3,5,7,9,13,17,21,25,28];           // kaç durak bitince kaçıncı yapı kurulur
-const YAPI_YER = [[10,58],[29,54],[48,58],[67,54],[87,58],[20,78],[39,82],[58,78],[77,82],[92,76]];  // % (sol, üst)
-const tumDuraklar = () => HARITALAR.flatMap(h=>h.duraklar);
-const bitenDurak = () => ustaAktif() ? 99 : tumDuraklar().filter(durakBitti).length;
-const kurulanYapi = () => YAPI_ESIK.filter(e=>bitenDurak()>=e).length;
-const arsaYapilari = () => YAPILAR[S.arsa] || YAPILAR.stadyum;
-const AS = {gece:false, isi:21, hareket:0, alarm:0, mesaj:'', kod:''};
-const sensorAcik = id => { const pc = PARCA.find(p=>p.id===id); return !pc || parcaAcik(pc); };
-
-function asSifirla(){ Object.assign(AS, {gece:false, isi:21, hareket:0, alarm:0, mesaj:'', kod:'', pid:S && S.id}); clearTimeout(AS.th); }
-/* Türkçe iyelik eki: Ali → Ali'nin, Can → Can'ın, Ece → Ece'nin */
-function iyelik(ad){ ad = String(ad||'Mucit'); const sesli = 'aıoueiöüAIOUEİÖÜ', son = [...ad].reverse().find(c=>sesli.includes(c)) || 'e', k = son.toLowerCase();
-  const ek = 'aı'.includes(k) ? 'ın' : 'ou'.includes(k) ? 'un' : 'öü'.includes(k) ? 'ün' : 'in';
-  return ad + "'" + (sesli.includes(ad.slice(-1)) ? 'n' : '') + ek; }
-function sonrakiIs(){
-  const u = tumDuraklar().find(x=>!durakBitti(x) && durakAcik(x));
-  return u ? {u, ad: durakEmoji(u)+' '+durakAd(u)} : null;
-}
-function arsaSahne(){
-  const Y = arsaYapilari(), n = kurulanYapi(), sicak = AS.isi > 24, soguk = AS.isi < 12;
-  const yapi = (y, i) => {
-    const [e, ad, tip] = y, [l, t] = YAPI_YER[i];
-    if(i >= n){ if(i > n) return ''; const kalan = YAPI_ESIK[i] - bitenDurak();
-      return `<div class="yapi hayal" style="left:${l}%;top:${t}%"><span class="ye">${e}</span><small>🚧 ${esc(ad)}<br>${kalan} durak sonra</small></div>`; }
-    const calisir = (tip==='isik' && AS.gece) || (tip==='fan' && sicak) || (tip==='kapi' && AS.hareket) || (tip==='ses' && AS.alarm) || (tip==='su' && AS.isi > 28);
-    return `<div class="yapi t-${tip} ${calisir?'calis':''}" style="left:${l}%;top:${t}%"><span class="ye">${e}</span><small>${esc(ad)}</small></div>`;
-  };
-  const yuz = sicak ? '💦' : soguk ? '🥶' : AS.hareket ? '👋' : AS.gece ? '🔦' : '';
-  return `<div class="arsaSahne ${AS.gece?'gece':''} ${AS.alarm?'alarm':''}">
-    <div class="gok">${AS.gece ? '<span class="ay">🌙</span><span class="yildiz">✨ ✨ ✨</span>' : '<span class="gunes">☀️</span><span class="bulut">☁️</span>'}</div>
-    <div class="zemin"><div class="parsel"></div></div>
-    ${Y.map(yapi).join('')}
-    <div class="muhendis ${sicak?'terli':''} ${AS.hareket?'selam':''}"><div class="baret">⛑️</div>${avatarSVG(S.avatar,{anim:1,id:'ms'})}${yuz?`<span class="yuzIs">${yuz}</span>`:''}</div>
-    ${AS.mesaj ? `<div class="balon">${AS.mesaj}</div>` : ''}
-    <div class="termo">🌡️ ${AS.isi}°C</div>
-  </div>`;
-}
-VIEWS.arsam = () => {
-  if(AS.pid !== S.id) asSifirla();
-  const a = arsaBul(S.arsa), Y = arsaYapilari(), n = kurulanYapi(), is = sonrakiIs();
-  const sb = (id, act, ic, ad, aktif) => sensorAcik(id)
-    ? `<button class="sensorBtn ${aktif?'on':''}" data-act="${act}">${ic}<b>${ad}</b></button>`
-    : `<button class="sensorBtn kilitli" data-act="asensor" data-id="${id}">🔒<b>${ad}</b><small>${esc(PARCA.find(p=>p.id===id).ad)} kazanınca</small></button>`;
-  return topBar('home') + `<div class="arsam">
-    <div class="arsamUst"><span class="ae">${a.e}</span><div><h2>${esc(iyelik(S.name))} arsası: ${a.ad}</h2><small>${n} / ${Y.length} yapı kuruldu · Mühendis ${esc(S.name)} iş başında</small></div><span class="grow"></span>
-      ${is ? `<button class="go" data-act="map">📋 İş emri: ${esc(is.ad)} ➜</button>` : '<span class="msg good">🏆 Bütün iş emirleri bitti!</span>'}</div>
-    <div id="arsaSahneKap">${arsaSahne()}</div>
-    <div class="sensorler">
-      ${sb('ldr','agece','🌙',AS.gece?'Gündüz yap':'Gece yap',AS.gece)}
-      ${sensorAcik('dht') ? `<label class="sensorBtn isiBtn">🌡️<b>Sıcaklık</b><input type="range" min="0" max="40" value="${AS.isi}" id="aIsi"></label>` : sb('dht','','🌡️','Sıcaklık')}
-      ${sb('hc','ahareket','👋','Biri geldi',AS.hareket)}
-      ${sb('buz','aalarm','🚨','Alarm çal',AS.alarm)}
-    </div>
-    ${AS.kod ? `<div class="panel arsaKod"><p class="stepHead">🧠 Bunu yapan kod</p><pre class="code">${esc(AS.kod)}</pre><small>Bu kodu projelerde sen yazacaksın, arsandaki yapı da öyle çalışacak.</small></div>` : ''}
-    <div class="panel"><p class="stepHead">🏗️ Yapılar</p><div class="yapiListe">${Y.map((y,i)=>`<span class="${i<n?'ok':''}">${i<n?y[0]:'🔒'} ${esc(y[1])}${i<n?'':` <small>(${YAPI_ESIK[i]} durak)</small>`}</span>`).join('')}</div></div>
-  </div>`;
-};
-function arsaYenile(){ const k = document.getElementById('arsaSahneKap'); if(k) k.innerHTML = arsaSahne(); }
-function arsaTepki(){
-  const Y = arsaYapilari().slice(0, kurulanYapi()), var_ = tip => Y.find(y=>y[2]===tip);
-  if(AS.alarm){ const y = var_('ses'); AS.mesaj = y ? `🚨 ${y[1]} çalıyor! Herkes dikkat!` : '🚨 Alarm sistemi kurmadık daha! Bir buzzer lazım.'; AS.kod = 'tone(8, 1000);   // 8. pindeki buzzer 1000 Hz öter\ndelay(500);\nnoTone(8);'; }
-  else if(AS.hareket){ const y = var_('kapi'); AS.mesaj = y ? `👋 Biri geldi! ${y[1]} kendiliğinden açıldı.` : '👋 Biri geldi ama otomatik kapımız yok. Mesafe sensörüyle yapabiliriz!'; AS.kod = 'long mesafe = olc();        // mesafe sensörü (cm)\nif (mesafe < 20) {\n  kapi.write(90);          // servo kapıyı açar\n}'; }
-  else if(AS.isi > 24){ const y = var_('fan'); AS.mesaj = `💦 Uff, ${AS.isi}°C, çok sıcak! ` + (y ? `${y[1]} çalışmaya başladı.` : 'Bir fan sistemi kurmalıyız!'); AS.kod = `float sicaklik = sensor.readTemperature();\nif (sicaklik > 24) {\n  digitalWrite(fan, HIGH);   // fan çalışır\n}`; }
-  else if(AS.isi < 12){ AS.mesaj = `🥶 Brr, ${AS.isi}°C! Isıtma sistemi lazım.`; AS.kod = 'if (sicaklik < 12) {\n  digitalWrite(isitici, HIGH);\n}'; }
-  else if(AS.gece){ const y = var_('isik'); AS.mesaj = y ? `🔦 Hava karardı, ${y[1].toLowerCase()} kendiliğinden yandı!` : '🔦 Çok karanlık! Işık sensörüyle otomatik lamba kurmalıyız.'; AS.kod = 'int isik = analogRead(A0);   // ışık sensörü\nif (isik < 300) {\n  digitalWrite(lamba, HIGH);  // karanlık: lamba yanar\n}'; }
-  else { AS.mesaj = ''; AS.kod = ''; }
-}
-const arsaCiz = () => { arsaTepki(); const y = scrollY; render(); scrollTo(0, y); };
-EXTRA.arsam = () => { ctx = {view:'arsam', help:{}}; asSifirla(); render(); };
-EXTRA.agece = () => { AS.gece = !AS.gece; arsaCiz(); };
-EXTRA.ahareket = () => { AS.hareket = 1; arsaCiz(); clearTimeout(AS.th); AS.th = setTimeout(()=>{ AS.hareket = 0; if(ctx.view==='arsam') arsaCiz(); }, 3500); };
-EXTRA.aalarm = () => { AS.alarm = AS.alarm ? 0 : 1; arsaCiz(); };
-EXTRA.asensor = t => { const pc = PARCA.find(p=>p.id===t.dataset.id); sheet('🔒 '+pc.ad, `<div class="pbig">${pc.img()}</div><p>Bu sensörü kazanınca arsanda deneyebilirsin. <b>${esc(unitName([].concat(pc.acan)[0]))}</b> projesinde "Ekranda dene" adımını geç. 🎁</p>`); };
-document.addEventListener('input', e=>{ if(e.target.id==='aIsi'){ AS.isi = +e.target.value; arsaTepki(); arsaYenile(); const k = document.querySelector('.arsaKod pre'); if(k) k.textContent = AS.kod; } });
-document.addEventListener('change', e=>{ if(e.target.id==='aIsi') arsaCiz(); });
-
-/* ana sayfaya "Arsam" kartı */
-{ const _hv = homeView; homeView = function(){ const h = _hv(); if(!S || !S.arsa) return h; const a = arsaBul(S.arsa);
-  return h.replace('<div class="menu">', `<div class="menu"><button class="mbtn arsaMbtn" data-act="arsam"><svg viewBox="0 0 150 150" aria-hidden="true"><rect x="10" y="96" width="130" height="40" rx="12" fill="#8BC34A"/><rect x="24" y="104" width="102" height="24" rx="8" fill="#b98a55"/><text x="75" y="98" font-size="74" text-anchor="middle">${a.e}</text><text x="118" y="44" font-size="30" text-anchor="middle">⛑️</text></svg><b>Arsam</b><small>${kurulanYapi()} / 10 yapı kuruldu</small></button>`); }; }
-/* yeni yapı kurulunca haber ver */
-AFTER.push(()=>{ if(!S || S.usta || !S.arsa) return; const n = kurulanYapi(); if(S.arsaGor == null){ S.arsaGor = n; save(); return; }
-  if(n > S.arsaGor){ const y = arsaYapilari()[n-1]; S.arsaGor = n; save(); setTimeout(()=>toast(`🏗️ ${y[0]} <b>${esc(y[1])}</b> kuruldu! ${y[4]?esc(y[4])+' ':''}<button class="alt mini" data-act="arsam">Gör</button>`), 600); } });
-
-document.head.insertAdjacentHTML('beforeend', `<style>
-.arsam{max-width:1200px;margin:0 auto;padding:10px}
-.arsamUst{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}.arsamUst h2{margin:0;font-size:26px}
-.arsaSahne{position:relative;width:100%;aspect-ratio:16/8;max-height:62vh;border-radius:24px;overflow:hidden;background:linear-gradient(#8fd3ff,#d9f1ff 55%);transition:background .6s;border:3px solid #17262B}
-.arsaSahne.gece{background:linear-gradient(#0b1530,#27375e 55%)}
-.arsaSahne .gok{position:absolute;inset:0 0 50% 0}.gunes{position:absolute;right:6%;top:8%;font-size:56px}.bulut{position:absolute;left:10%;top:12%;font-size:50px;animation:bulut 18s linear infinite}
-.ay{position:absolute;right:7%;top:8%;font-size:50px}.yildiz{position:absolute;left:12%;top:10%;font-size:22px;letter-spacing:40px}
-@keyframes bulut{from{transform:translateX(-10%)}to{transform:translateX(600%)}}
-.arsaSahne .zemin{position:absolute;left:0;right:0;bottom:0;height:58%;background:linear-gradient(#7cc35a,#5ea845)}
-.arsaSahne.gece .zemin{background:linear-gradient(#2f5a2a,#1f3f1c)}
-.parsel{position:absolute;left:4%;right:4%;top:14%;bottom:8%;border-radius:18px;background:#c79a62;border:4px dashed #8a6236;opacity:.55}
-.yapi{position:absolute;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;animation:kur .5s ease-out}
-.yapi .ye{font-size:clamp(34px,5.5vw,70px);line-height:1;filter:drop-shadow(0 6px 3px rgba(0,0,0,.3))}
-.yapi small{background:rgba(255,255,255,.85);border-radius:8px;padding:1px 6px;font-size:12px;font-weight:800;margin-top:2px;white-space:nowrap;text-align:center}
-.yapi.hayal{opacity:.45;filter:grayscale(1)}.yapi.hayal small{font-weight:600}
-@keyframes kur{from{transform:translate(-50%,-20%) scale(.3);opacity:0}to{transform:translate(-50%,-50%) scale(1);opacity:1}}
-.yapi.t-isik.calis .ye{filter:drop-shadow(0 0 18px #ffe066) drop-shadow(0 0 30px #ffd000)}
-.yapi.t-fan.calis .ye{animation:don 1s linear infinite}@keyframes don{to{transform:rotate(360deg)}}
-.yapi.t-kapi.calis .ye{animation:zipla .5s ease-in-out 3}@keyframes zipla{50%{transform:translateY(-14px) scale(1.15)}}
-.yapi.t-ses.calis .ye{animation:salla .15s linear infinite}@keyframes salla{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(8deg)}}
-.yapi.t-su.calis .ye{animation:zipla 1s ease-in-out infinite}
-.arsaSahne.alarm{box-shadow:inset 0 0 60px rgba(224,53,43,.55)}
-.muhendis{position:absolute;bottom:1%;left:10%;width:clamp(60px,7vw,96px);z-index:3;animation:yuru 14s ease-in-out infinite alternate}
-.muhendis svg{width:100%;height:auto}.baret{position:absolute;top:-14%;left:50%;transform:translateX(-50%);font-size:clamp(28px,3.6vw,48px);z-index:2}
-.yuzIs{position:absolute;right:-12%;top:8%;font-size:clamp(22px,3vw,40px)}
-.muhendis.terli .yuzIs{animation:zipla .8s infinite}.muhendis.selam{animation-play-state:paused}
-@keyframes yuru{from{left:6%}to{left:82%}}
-.balon{position:absolute;left:50%;top:6%;transform:translateX(-50%);background:#fff;border:3px solid #17262B;border-radius:18px;padding:8px 16px;font-size:clamp(15px,1.8vw,20px);font-weight:800;max-width:80%;text-align:center;z-index:5}
-.termo{position:absolute;left:12px;top:12px;background:rgba(255,255,255,.9);border-radius:12px;padding:4px 10px;font-weight:900}
-.sensorler{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
-.sensorBtn{display:flex;align-items:center;gap:8px;background:#fff;border:3px solid #dfe6e7;border-radius:18px;padding:10px 16px;font-size:26px;box-shadow:0 4px 0 #dfe6e7}
-.sensorBtn b{font-size:17px}.sensorBtn.on{border-color:var(--yellow);background:#fff8dc}.sensorBtn.kilitli{opacity:.6;font-size:20px}.sensorBtn small{font-size:12px;color:var(--soft)}
-.isiBtn input{width:170px}
-.yapiListe{display:flex;flex-wrap:wrap;gap:8px}.yapiListe span{background:#eef2f1;border-radius:12px;padding:6px 10px;font-weight:700}.yapiListe span.ok{background:#e3f6e8}
-.arsaKod pre{margin:6px 0}
-.yapi small,.termo,.balon{color:#17262B}
-html.gece .sensorBtn{background:#1b2a2e;border-color:#2d4247;box-shadow:0 4px 0 #2d4247}html.gece .sensorBtn.on{background:#3a3418}
-html.gece .yapiListe span{background:#22363b}html.gece .yapiListe span.ok{background:#1f4a2e}
-</style>`);
+AFTER.push(()=>{ if(ctx.view!=='parent' || !S || document.getElementById('arsaBilgi')) return; const t = document.querySelector('.top'); if(!t) return; const d = DUZEYLER.find(x=>x.k===S.duzey); t.insertAdjacentHTML('afterend', `<div class="panel" id="arsaBilgi" style="margin:10px auto;max-width:1100px;display:flex;align-items:center;gap:12px;flex-wrap:wrap"><span class="ae">🏙️</span><div><b>${esc(S.name)}: şehir mühendisi</b><br><small>Düzey: ${d?d.e+' '+d.ad:'—'}${S.duzeyTest&&S.duzeyTest.toplam?' · yerleştirme '+S.duzeyTest.dogru+'/'+S.duzeyTest.toplam:''}</small></div></div>`); });
 
 </script>
 <script>
@@ -4588,13 +4439,13 @@ EXTRA.bsek = t => { ctx.bsek = t.dataset.k; render(); };
 /* ---------- arıza görevleri ---------- */
 const arizaCozulen = () => Object.keys(S.ariza||{}).length;
 VIEWS.ariza = () => {
-  const i = ctx.ai || 0, A = ARIZALAR[i], c = ctx.acev, Y = arsaYapilari ? arsaYapilari().slice(0, Math.max(1, kurulanYapi())) : [], y = Y[i % Y.length];
+  const i = ctx.ai || 0, A = ARIZALAR[i], c = ctx.acev, Y = [], y = null;
   const sira = ctx.asira || (ctx.asira = karistir([2,3,4]));
-  return topBar('home') + `<div class="bilgi ariza"><div class="arsamUst"><span class="ae">🚨</span><div><h2>Arıza görevi ${i+1} / ${ARIZALAR.length}</h2><small>${S.arsa && y ? `${arsaBul(S.arsa).e} ${esc(arsaBul(S.arsa).ad)} · ${y[0]} ${esc(y[1])} bölümünden çağrı geldi` : 'Atölyeden çağrı geldi'}</small></div><span class="grow"></span><span class="aSay">🔧 ${arizaCozulen()} / ${ARIZALAR.length} çözüldü</span></div>
+  return topBar('home') + `<div class="bilgi ariza"><div class="arsamUst"><span class="ae">🚨</span><div><h2>Arıza görevi ${i+1} / ${ARIZALAR.length}</h2><small>${false && y ? `${arsaBul(S.arsa).e} ${esc(arsaBul(S.arsa).ad)} · ${y[0]} ${esc(y[1])} bölümünden çağrı geldi` : 'Atölyeden çağrı geldi'}</small></div><span class="grow"></span><span class="aSay">🔧 ${arizaCozulen()} / ${ARIZALAR.length} çözüldü</span></div>
     <h3 class="yerSoru">${A[0]} Kodu oku, sorunu bul.</h3>
     <pre class="code arizaKod">${A[1].split('\n').map((l,n)=>`<span class="sn">${n+1}</span>${esc(l)}`).join('\n')}</pre>
     <div class="secenekler">${sira.map(j=>`<button class="osec ${c!=null ? (j===2?'dogru':c===j?'yanlis':'') : ''}" data-act="acev" data-j="${j}" ${c!=null?'disabled':''}>${esc(A[j])}</button>`).join('')}</div>
-    ${c!=null ? `<p class="msg ${c===2?'good':'info'}">${c===2?'✅ Arıza giderildi! ':'Doğrusu yeşil olan. '}${esc(A[5])}</p><div class="row">${i+1<ARIZALAR.length?'<button class="go" data-act="anext">Sonraki arıza ➜</button>':''}<button class="alt" data-act="arsam">🏗️ Arsama dön</button></div>` : ''}
+    ${c!=null ? `<p class="msg ${c===2?'good':'info'}">${c===2?'✅ Arıza giderildi! ':'Doğrusu yeşil olan. '}${esc(A[5])}</p><div class="row">${i+1<ARIZALAR.length?'<button class="go" data-act="anext">Sonraki arıza ➜</button>':''}<button class="alt" data-act="home">🏙️ Şehre dön</button></div>` : ''}
   </div>`;
 };
 EXTRA.ariza = () => { const ilk = ARIZALAR.findIndex((_,i)=>!(S.ariza||{})[i]); ctx = {view:'ariza', help:{}, ai: ilk<0 ? 0 : ilk}; render(); };
@@ -4602,7 +4453,6 @@ EXTRA.acev = t => { if(ctx.acev!=null) return; ctx.acev = +t.dataset.j; if(ctx.a
 EXTRA.anext = () => { ctx.ai = Math.min(ARIZALAR.length-1, (ctx.ai||0)+1); ctx.acev = null; ctx.asira = null; render(); };
 
 /* arsa sayfasına arıza düğmesi, ana sayfaya Bilgi Bankası kartı */
-{ const _va = VIEWS.arsam; VIEWS.arsam = () => _va().replace('<div class="sensorler">', `<div class="sensorler"><button class="sensorBtn arizaBtn" data-act="ariza">🚨<b>Arıza görevleri</b><small>${arizaCozulen()} / ${ARIZALAR.length}</small></button>`); }
 AFTER.push(()=>{ if(ctx.view!=='home' || document.querySelector('.menu [data-act=bilgi]')) return; const m = document.querySelector('.menu'); if(!m) return;
   m.insertAdjacentHTML('beforeend', `<button class="mbtn" data-act="bilgi"><svg viewBox="0 0 150 150" aria-hidden="true"><rect x="30" y="34" width="90" height="96" rx="10" fill="#2463D1" stroke="#17262B" stroke-width="4"/><rect x="42" y="34" width="8" height="96" fill="#173f8a"/><text x="86" y="98" font-size="44" text-anchor="middle">📚</text></svg><b>Bilgi Bankası</b><small>Parçalar, kavramlar, arızalar</small></button>`); });
 
@@ -4634,15 +4484,8 @@ const HIKAYE = {
 function arsaHikaye(id){ const s = ARSA_SOZ[S && S.arsa], h = HIKAYE[id]; if(!s || !h) return '';
   const t = h.replace(/\{(\w+)\}/g, (_, k) => s[k] || ''); return t.charAt(0).toLocaleUpperCase('tr-TR') + t.slice(1); }
 
-/* projede arsaya göre iş emri şeridi */
-AFTER.push(()=>{
-  if(ctx.view!=='proj' || !S || !S.arsa || document.getElementById('isEmri')) return;
-  const a = arsaBul(S.arsa), Y = arsaYapilari(), n = kurulanYapi(), y = Y[n], t = document.querySelector('.top'); if(!t) return;
-  const hk = arsaHikaye(ctx.id);
-  t.insertAdjacentHTML('afterend', `<div class="isEmri" id="isEmri">👷 <b>${a.e} ${esc(a.ad)} iş emri:</b> ${hk ? esc(hk) + '<br>' : ''}${y ? `bu işi bitir, arsana <b>${y[0]} ${esc(y[1])}</b> kurulsun! <small>(${Math.max(0, YAPI_ESIK[n]-bitenDurak())} durak kaldı)</small>` : 'arsan tamamlandı, şimdi ustalık zamanı!'}</div>`);
-});
-
 document.head.insertAdjacentHTML('beforeend', `<style>
+.arsamUst{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}.arsamUst h2{margin:0;font-size:26px}
 .bilgi{max-width:1200px;margin:0 auto;padding:12px}.bilgi h2{margin:4px 0}
 .hsekmeler{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
 .bbGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;align-items:start}
@@ -4662,7 +4505,7 @@ html.gece .bbKart,html.gece .bbKod{background:#1b2a2e;border-color:#2d4247}html.
 
 /* ---------- anne-baba sayfası: sertifikalar + proje albümü ---------- */
 function sertifikaSVG(i){
-  const H = HARITALAR[i], a = S.arsa ? arsaBul(S.arsa) : {e:'🏗️', ad:'Atölye'}, t = new Date((S.sinavTarih||{})['s'+(i+1)] || Date.now()).toLocaleDateString('tr-TR');
+  const H = HARITALAR[i], a = {e:'🏙️', ad:'Şehir'}, t = new Date((S.sinavTarih||{})['s'+(i+1)] || Date.now()).toLocaleDateString('tr-TR');
   return `<svg class="sertifika" viewBox="0 0 800 560" role="img" aria-label="Sertifika"><rect x="10" y="10" width="780" height="540" rx="26" fill="#fffdf4" stroke="#17262B" stroke-width="6"/><rect x="34" y="34" width="732" height="492" rx="18" fill="none" stroke="#F2B705" stroke-width="5" stroke-dasharray="14 8"/>
     <text x="400" y="110" font-size="40" font-weight="900" text-anchor="middle" fill="#0f5a4e">MÜHENDİSLİK SERTİFİKASI</text>
     <text x="400" y="170" font-size="26" text-anchor="middle" fill="#17262B">Bu belge</text>
@@ -4682,7 +4525,7 @@ AFTER.push(()=>{
   const pr = Object.keys(P).filter(id=>S.done[id]);
   yer.insertAdjacentHTML('afterend', `<div class="panel" id="sertAlbum"><p class="stepHead">📜 Sertifikalar</p><div class="row">${ser || '<span class="say">Harita sınavı geçilince sertifika burada çıkar.</span>'}</div>
     <p class="stepHead" style="margin-top:14px">🗂️ Proje albümü (${pr.length})</p><div class="albumGrid">${pr.map(id=>`<button class="albumK" data-act="albumkod" data-id="${id}"><span>${P[id].emoji}</span><b>${esc(P[id].title)}</b><small>Kodu gör</small></button>`).join('') || '<span class="say">Bitirilen projeler burada toplanır.</span>'}</div>
-    <p class="say" style="margin-top:10px">🔧 Çözülen arıza: <b>${arizaCozulen()} / ${ARIZALAR.length}</b> · 🏗️ Arsa: <b>${S.arsa ? kurulanYapi()+' / 10 yapı' : '-'}</b></p></div>`);
+    <p class="say" style="margin-top:10px">🔧 Çözülen arıza: <b>${arizaCozulen()} / ${ARIZALAR.length}</b></p></div>`);
 });
 document.head.insertAdjacentHTML('beforeend', `<style>.sertifika{width:100%;max-width:760px;height:auto;display:block;margin:0 auto}
 .albumGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.albumK{display:flex;flex-direction:column;align-items:center;gap:2px;background:#fff;border:2px solid #dfe6e7;border-radius:14px;padding:8px}.albumK span{font-size:32px}.albumK small{color:var(--soft)}
@@ -4770,8 +4613,8 @@ EXTRA.ustagiris = () => { const i = document.getElementById('ugSifre'), v = i ? 
   if(!ustaMi(v)){ const m = document.getElementById('ugMsg'); if(m) m.innerHTML = '<div class="msg bad">Olmadı.</div>'; if(i) i.value = ''; return; }
   ustaGir(v); };
 document.addEventListener('keydown', e => { if(e.key === 'Enter' && e.target && e.target.id === 'ugSifre') EXTRA.ustagiris(); });
-/* kurucu hesabı da bir arsayla gelsin ki Arsam ve iş emirleri denenebilsin (Ayarlar → Arsayı değiştir) */
-AFTER.push(()=>{ if(ustaAktif() && S && !S.arsa){ S.arsa = 'stadyum'; S.duzey = 'usta'; S.arsaGor = 99; save(); setTimeout(render, 0); } });
+/* kurucu hesabı düzey sorusuna takılmasın */
+AFTER.push(()=>{ if(ustaAktif() && S && !S.duzey){ S.duzey = 'usta'; save(); setTimeout(render, 0); } });
 
 </script>
 <script>
@@ -4851,202 +4694,6 @@ document.addEventListener('keydown', e=>{
 // araç çubuğuna "Geri al" düğmesi (dokunmatik için)
 AFTER.push(()=>{ if(ctx.view!=='masa' || document.querySelector('[data-act=mgeri]')) return; const s = document.querySelector('[data-act=mtool][data-k=sil]'); if(s) s.insertAdjacentHTML('afterend', '<button class="tbtn" data-act="mgeri" title="Geri al (Ctrl+Z)"><span>↩️</span>Geri al</button>'); });
 
-</script>
-<script>
-/* =========================================================
-   ŞANTİYE (kurucu notları 13–15 + "şantiye oyunu gibi"):
-   - Arsa izometrik çizilir: çimen, toprak parsel, yol, 10 yapı yeri.
-   - Kurulan yapılar 3B kutu bina + tabela; sıradaki yapı iskele, koni ve vinçle "inşaatta".
-   - Garajda kazanılan araçlar arsada çalışır: kepçe kazar, kamyon yolda gidip gelir, vinç kanca sallar, araba park eder.
-   - Yapıya ya da araca dokun → ne işe yaradığını anlatan kart + "Arsada çalıştır".
-   - Yapılar listesi düğme oldu.
-   ========================================================= */
-const ISO = {ox:420, oy:150, tw:150, th:75};
-const iso = (x, y, z=0) => [ISO.ox + (x - y) * ISO.tw / 2, ISO.oy + (x + y) * ISO.th / 2 - z];
-const ipts = a => a.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ');
-const LOT = i => [(i % 5) + 0.5, i < 5 ? 1.55 : 0.5];   // önce sokağa bakan ön sıra, sonra içerisi
-const RENK = [['#e9c46a','#c99a3c','#f6dc96'],['#e76f51','#b9533a','#f29b84'],['#4c9ed9','#356fa0','#8cc4ec'],['#6ab04c','#4b8335','#9fd486'],['#9b7ede','#7458b4','#c5b3f0'],['#f4a261','#c47a3e','#f9c99b']];
-const YAPI_IS = {
-  isik: {ne:'Hava kararınca kendiliğinden yanar, gündüz söner. Elektrik boşa gitmez.', parca:'Işık sensörü (LDR) + LED', dene:'gece'},
-  fan:  {ne:'Sıcaklık 24 °C\'yi geçince kendiliğinden çalışır ve serinletir.', parca:'Sıcaklık sensörü (DHT11) + fan motoru', dene:'sicak'},
-  kapi: {ne:'Biri yaklaşınca kendiliğinden açılır, uzaklaşınca kapanır.', parca:'Mesafe sensörü (HC-SR04) + servo motor', dene:'hareket'},
-  ses:  {ne:'Bir şey olunca sesle haber verir: alarm, zil ya da siren.', parca:'Buzzer', dene:'alarm'},
-  kilit:{ne:'Doğru şifre girilince kilit açılır; 3 kez yanlış girilirse alarm çalar.', parca:'Butonlar + servo motor + buzzer', dene:'kilit'},
-  su:   {ne:'Hava çok ısınınca ya da toprak kuruyunca su verir.', parca:'Sıcaklık sensörü + pompa', dene:'sicak'},
-  '':   {ne:'Arsanın ana yapısı. Akıllı sistemler buna bağlanır, mühendis burada çalışır.', parca:'Planlama ve kablolama', dene:''},
-};
-const ARAC_IS = {
-  kepce: 'Arsanda temel kazıyor: yeni yapının yerini hazırlıyor.',
-  kamyon: 'Yolda gidip geliyor: tuğla, kablo ve sensör kutuları taşıyor.',
-  vinc: 'Sıradaki yapının başında: parçaları kancasıyla yukarı kaldırıyor.',
-  araba: 'Yolun ucunda park etti: mühendisi şantiyeler arasında taşıyor.',
-};
-const aracVar = k => ustaAktif() || !!(S && S.garaj && S.garaj[k]);
-
-function kutu(cx, cy, s, h, R, ek=''){
-  const A=[cx-s/2,cy-s/2], B=[cx+s/2,cy-s/2], C=[cx+s/2,cy+s/2], D=[cx-s/2,cy+s/2], I=(p,z=0)=>iso(p[0],p[1],z);
-  const kapi = [[cx-s*.1, cy+s/2],[cx+s*.15, cy+s/2]];
-  return `<polygon points="${ipts([I(D),I(C),I(C,h),I(D,h)])}" fill="${R[1]}"/><polygon points="${ipts([I(C),I(B),I(B,h),I(C,h)])}" fill="${R[0]}"/>
-    <polygon points="${ipts([I(A,h),I(B,h),I(C,h),I(D,h)])}" fill="${R[2]}" stroke="rgba(0,0,0,.18)"/>
-    ${h>30?`<polygon points="${ipts([I(kapi[0]),I(kapi[1]),I(kapi[1],Math.min(34,h*.45)),I(kapi[0],Math.min(34,h*.45))])}" fill="#3b2a1c" opacity=".75"/>`:''}
-    ${h>50?[.28,.62].map(f=>{ const p=[cx+s/2, cy-s/2+s*f]; return `<polygon points="${ipts([iso(p[0],p[1],h*.55),iso(p[0],p[1]+s*.18,h*.55),iso(p[0],p[1]+s*.18,h*.8),iso(p[0],p[1],h*.8)])}" fill="#bfe3f2" opacity=".9"/>`; }).join(''):''}${ek}`;
-}
-function parselZemin(gece){
-  const g = gece ? ['#2f5a2a','#24461f'] : ['#7cc35a','#5ea845'];
-  return `<polygon points="${ipts([iso(-.7,-.7),iso(5.7,-.7),iso(5.7,3.5),iso(-.7,3.5)])}" fill="${g[0]}" stroke="${g[1]}" stroke-width="4"/>
-    <polygon points="${ipts([iso(-.1,-.1),iso(5.1,-.1),iso(5.1,2.2),iso(-.1,2.2)])}" fill="${gece?'#6b5435':'#c9a06a'}" stroke="${gece?'#4a3a24':'#9a7442'}" stroke-width="3" stroke-dasharray="10 6"/>
-    <polygon points="${ipts([iso(-.7,2.4),iso(5.7,2.4),iso(5.7,3.05),iso(-.7,3.05)])}" fill="${gece?'#3a3f44':'#6b7177'}"/>
-    <polyline points="${ipts([iso(-.7,2.72),iso(5.7,2.72)])}" stroke="#f2d16b" stroke-width="3" stroke-dasharray="18 14" fill="none"/>
-    ${[0,1,2,3,4,5].map(i=>`<polyline points="${ipts([iso(-.1+i*1.04,-.1),iso(-.1+i*1.04,-.1,22)])}" stroke="#8a6236" stroke-width="3"/>`).join('')}`;
-}
-function iskele(cx, cy){
-  const s=.72, k=[[cx-s/2,cy-s/2],[cx+s/2,cy-s/2],[cx+s/2,cy+s/2],[cx-s/2,cy+s/2]];
-  const dik = k.map(p=>`<polyline points="${ipts([iso(p[0],p[1]),iso(p[0],p[1],78)])}" stroke="#E87A1E" stroke-width="4"/>`).join('');
-  const yatay = [26,52,78].map(z=>`<polygon points="${ipts(k.map(p=>iso(p[0],p[1],z)))}" fill="none" stroke="#E87A1E" stroke-width="3"/>`).join('');
-  const koni = (x,y)=>{ const [a,b]=iso(x,y); return `<path d="M${a-7} ${b} L${a} ${b-18} L${a+7} ${b}Z" fill="#E87A1E"/><path d="M${a-4} ${b-7} H${a+4}" stroke="#fff" stroke-width="2"/>`; };
-  return kutu(cx, cy, .72, 10, ['#9aa0a6','#7d8389','#b8bdc2']) + dik + yatay + koni(cx-.55, cy+.5) + koni(cx+.5, cy+.55);
-}
-function aracYer(k, x, y, w, ek=''){ const [a,b] = iso(x, y), h = w*140/240; return `<g class="sArac ${k} ${ctx.vurgu===k?'vurgu':''}" data-act="aracarsa" data-k="${k}"><rect x="${(a-w/2).toFixed(1)}" y="${(b-h+8).toFixed(1)}" width="${w}" height="${h.toFixed(1)}" fill="transparent"/>${ek}${aracSVG(k,'lit').replace('<svg ', `<svg x="${(a-w/2).toFixed(1)}" y="${(b-h+8).toFixed(1)}" width="${w}" height="${h.toFixed(1)}" `)}</g>`; }
-
-function arsaSahne(){
-  const Y = arsaYapilari(), n = kurulanYapi(), sicak = AS.isi > 24, soguk = AS.isi < 12;
-  const sira = Y.map((y,i)=>i).sort((a,b)=>{ const p=LOT(a), q=LOT(b); return (p[0]+p[1])-(q[0]+q[1]); });
-  let govde = '', etiket = '';
-  for(const i of sira){
-    const [cx, cy] = LOT(i), [e, ad, tip] = Y[i];
-    if(i > n){ const [a,b] = iso(cx, cy); govde += `<g class="bos" data-act="yapibak" data-i="${i}"><polygon points="${ipts([iso(cx-.36,cy-.36),iso(cx+.36,cy-.36),iso(cx+.36,cy+.36),iso(cx-.36,cy+.36)])}" fill="rgba(255,255,255,.12)" stroke="rgba(80,50,20,.45)" stroke-width="2" stroke-dasharray="6 5"/><text x="${a}" y="${b+6}" font-size="18" text-anchor="middle" opacity=".55">🔒</text></g>`; continue; }
-    if(i === n){ const [a,b] = iso(cx, cy, 96), kalan = YAPI_ESIK[i] - bitenDurak();
-      govde += `<g class="yapi hayal" data-act="yapibak" data-i="${i}">${iskele(cx, cy)}<text class="tabela" x="${a}" y="${b}" font-size="34" text-anchor="middle" opacity=".55">${e}</text></g>`; etiket += `<text x="${a}" y="${b+22}" font-size="15" font-weight="800" text-anchor="middle" fill="#7a3d00" stroke="#fff" stroke-width="4" paint-order="stroke" pointer-events="none">🚧 ${esc(ad)} · ${kalan} durak</text>`; continue; }
-    const h = 46 + ((i*37) % 5) * 12, R = RENK[i % RENK.length], [a,b] = iso(cx, cy, h);
-    const calisir = (tip==='isik' && AS.gece) || (tip==='fan' && sicak) || ((tip==='kapi' || tip==='kilit') && AS.hareket) || (tip==='ses' && AS.alarm) || (tip==='su' && AS.isi > 28);
-    const efekt = !calisir ? '' : tip==='isik' ? `<circle cx="${a}" cy="${b-14}" r="46" fill="url(#isikHale)"/>` : tip==='ses' ? `<circle class="dalga" cx="${a}" cy="${b-14}" r="30" fill="none" stroke="#E0352B" stroke-width="4"/>` : tip==='su' ? `<text class="damla" x="${a+28}" y="${b-4}" font-size="22">💧</text>` : '';
-    govde += `<g class="yapi t-${tip} ${calisir?'calis':''}" data-act="yapibak" data-i="${i}">${kutu(cx, cy, .7, h, R)}${efekt}<text class="tabela" x="${a}" y="${b-4}" font-size="40" text-anchor="middle">${e}</text></g>`;
-    etiket += `<text x="${a}" y="${iso(cx,cy)[1]+30}" font-size="14" font-weight="800" text-anchor="middle" fill="#17262B" stroke="#fff" stroke-width="4" paint-order="stroke" pointer-events="none">${esc(ad)}</text>`;
-  }
-  const [nx, ny] = LOT(Math.min(n, Y.length - 1));
-  const araclar = (aracVar('vinc') && n < Y.length ? aracYer('vinc', nx + .62, ny - .55, 170) : '')
-    + (aracVar('kepce') && n < Y.length ? aracYer('kepce', nx - .95, ny - .1, 105) : '')
-    + (aracVar('araba') ? aracYer('araba', 5.25, 2.95, 92) : '')
-    + (aracVar('kamyon') ? `<g class="yolda">${aracYer('kamyon', -.3, 2.6, 110)}</g>` : '');
-  const ilkArac = !['kepce','kamyon','vinc','araba'].some(aracVar) ? (()=>{ const [a,b]=iso(4.6,3.2); return `<text x="${a}" y="${b}" font-size="15" font-weight="800" fill="#fff" stroke="#17262B" stroke-width="4" paint-order="stroke" text-anchor="middle">🚜 İlk iş makinen Harita 1 sonunda gelecek</text>`; })() : '';
-  const [mx, my] = iso(.1, 3.3), yuz = sicak ? '💦' : soguk ? '🥶' : AS.hareket ? '👋' : AS.gece ? '🔦' : '';
-  const muh = `<g pointer-events="none" class="muhendis ${sicak?'terli':''} ${AS.hareket?'selam':''}"><g class="yuru">${avatarSVG(S.avatar,{id:'ms'}).replace('<svg ', `<svg x="${mx-34}" y="${my-86}" width="68" height="76" `)}<text x="${mx}" y="${my-78}" font-size="30" text-anchor="middle">⛑️</text>${yuz?`<text class="yuzIs" x="${mx+38}" y="${my-56}" font-size="28">${yuz}</text>`:''}</g></g>`;
-  const gok = AS.gece ? `<text x="840" y="60" font-size="48">🌙</text><text x="200" y="50" font-size="20" letter-spacing="40">✨✨✨</text>` : `<text x="830" y="70" font-size="54">☀️</text><text class="bulut" x="150" y="60" font-size="46">☁️</text>`;
-  return `<div class="arsaSahne santiye ${AS.gece?'gece':''} ${AS.alarm?'alarm':''}">
-    <svg viewBox="95 0 820 520" preserveAspectRatio="xMidYMid meet" role="img" aria-label="Arsa"><defs><radialGradient id="isikHale"><stop offset="0" stop-color="#fff6a8" stop-opacity=".95"/><stop offset="1" stop-color="#ffd000" stop-opacity="0"/></radialGradient></defs>
-    ${gok}${parselZemin(AS.gece)}${govde}${araclar}${etiket}${muh}${ilkArac}</svg>
-    ${AS.mesaj ? `<div class="balon">${AS.mesaj}</div>` : ''}<div class="termo">🌡️ ${AS.isi}°C</div>
-  </div>`;
-}
-/* ---------- yapı kartı ---------- */
-function yapiKart(i){
-  const Y = arsaYapilari(), n = kurulanYapi(), y = Y[i]; if(!y) return; const [e, ad, tip] = y, I = YAPI_IS[tip] || YAPI_IS[''], a = arsaBul(S.arsa);
-  const R = RENK[i % RENK.length], durum = i < n ? 'kuruldu' : i === n ? 'insaat' : 'kilit';
-  const mini = `<svg class="yapiMini ${durum==='kuruldu'?'demo t-'+tip:''}" viewBox="250 40 340 230" aria-hidden="true">${(()=>{ const s0=ISO.ox; ISO.ox=420; const g = durum==='kuruldu' ? kutu(2.2,1.2,1.1,110,R)+`<text class="tabela" x="${iso(2.2,1.2,110)[0]}" y="${iso(2.2,1.2,110)[1]-6}" font-size="56" text-anchor="middle">${e}</text>` : durum==='insaat' ? iskele(2.2,1.2)+`<text x="${iso(2.2,1.2,100)[0]}" y="${iso(2.2,1.2,100)[1]}" font-size="44" text-anchor="middle" opacity=".6">${e}</text>` : `<text x="${iso(2.2,1.2)[0]}" y="${iso(2.2,1.2)[1]}" font-size="60" text-anchor="middle">🔒</text>`; ISO.ox=s0; return `<polygon points="${ipts([iso(1.4,.4),iso(3,.4),iso(3,2),iso(1.4,2)])}" fill="#c9a06a"/>` + g; })()}</svg>`;
-  const kalan = Math.max(0, YAPI_ESIK[i] - bitenDurak());
-  sheet(`${e} ${ad}`, `${mini}
-    <p class="yk ${durum}">${durum==='kuruldu' ? `✅ Kuruldu · ${a.e} ${esc(a.ad)} arsanda çalışıyor` : durum==='insaat' ? `🚧 İnşaatta · ${kalan} durak sonra bitecek` : `🔒 ${kalan} durak sonra yeri açılacak`}</p>
-    ${y[4] ? `<p class="hayat">🏘️ ${y[3] ? '<b>'+esc(y[3])+':</b> ' : ''}${esc(y[4])}</p>` : ''}<p><b>🔧 Ne işe yarar?</b> ${esc(I.ne)}</p><p><b>🧩 Çalıştıran parçalar:</b> ${esc(I.parca)}</p>
-    ${durum==='kuruldu' && I.dene ? `<div class="row"><button class="go" data-act="yapidene" data-d="${I.dene}">▶ Arsada çalıştır</button></div>` : ''}`);
-}
-EXTRA.yapibak = t => yapiKart(+t.dataset.i);
-EXTRA.yapidene = t => { closeSheet(); asSifirla(); const d = t.dataset.d;
-  if(d==='kilit'){ kilitAc(); return; }
-  if(d==='gece') AS.gece = true; else if(d==='sicak') AS.isi = 32; else if(d==='alarm') AS.alarm = 1; else if(d==='hareket'){ EXTRA.ahareket(); return; }
-  arsaCiz(); document.querySelector('.arsaSahne') && document.querySelector('.arsaSahne').scrollIntoView({block:'center', behavior:'smooth'}); };
-/* ---------- şifreli kilit: tuş takımı ---------- */
-const KILIT = {kod:'132', gir:'', hata:0};
-function kilitAc(){ KILIT.gir=''; KILIT.hata=0; kilitCiz(); }
-function kilitCiz(m){ sheet('🔐 Şifreli kilit', `<p>Şifre: <b>1 – 3 – 2</b> <small>(kendi projende şifreyi sen belirleyeceksin)</small></p><div class="kEkran">${KILIT.gir.padEnd(3,'•').split('').join(' ')}</div><div class="kTus">${[1,2,3,4].map(n=>`<button class="go" data-act="kilittus" data-n="${n}">${n}</button>`).join('')}</div>${m?`<div class="msg ${m[0]}">${m[1]}</div>`:''}`); }
-EXTRA.kilittus = t => { KILIT.gir += t.dataset.n; if(KILIT.gir.length < 3) return kilitCiz();
-  if(KILIT.gir === KILIT.kod){ closeSheet(); asSifirla(); AS.hareket = 1; AS.mesaj = '🔓 Şifre doğru! Kilit açıldı, servo kapıyı çevirdi.'; arsaCiz(); setTimeout(()=>{ if(ctx.view==='arsam'){ AS.hareket = 0; AS.mesaj = ''; arsaCiz(); } }, 4000); return; }
-  KILIT.gir = ''; KILIT.hata++; if(KILIT.hata >= 3){ closeSheet(); asSifirla(); AS.alarm = 1; AS.mesaj = '🚨 3 kez yanlış şifre! Buzzer alarm çalıyor.'; arsaCiz(); return; }
-  kilitCiz(['bad', `❌ Yanlış şifre. Kalan hak: ${3-KILIT.hata}`]); };
-/* ---------- araç kartı (garaj ve arsa) ---------- */
-function aracKart(k, i){
-  const H = HARITALAR.find(h=>h.arac===k), hi = HARITALAR.indexOf(H), ok = aracVar(k);
-  sheet(ok ? '🏆 ' + H.aracAd : '🎁 Gizli ödül', `<div class="aracBuyuk">${aracSVG(k, ok?'lit':'golge')}</div>
-    ${ok ? `<p><b>🏗️ Arsanda ne yapıyor?</b> ${ARAC_IS[k]}</p>${S.arsa ? `<div class="row"><button class="go" data-act="aracgor" data-k="${k}">🏗️ Arsada gör</button></div>` : ''}`
-         : `<p>Harita ${hi+1}'in bütün duraklarını bitirip sınavı geçince <b>${H.aracAd}</b> senin olacak. Sonra arsanda çalışmaya başlar: ${ARAC_IS[k].charAt(0).toLocaleLowerCase('tr-TR') + ARAC_IS[k].slice(1)}</p>`}`);
-}
-EXTRA.aracbak = t => aracKart(HARITALAR[+t.dataset.i].arac);
-EXTRA.aracarsa = t => aracKart(t.dataset.k);
-EXTRA.aracgor = t => { closeSheet(); ctx = {view:'arsam', help:{}, vurgu:t.dataset.k}; render(); setTimeout(()=>{ if(ctx.view==='arsam'){ ctx.vurgu = null; const g = document.querySelector('.sArac.vurgu'); g && g.classList.remove('vurgu'); } }, 4000); };
-/* ---------- Yapılar listesi: düğme ---------- */
-{ const _va = VIEWS.arsam; VIEWS.arsam = () => { const Y = arsaYapilari(), n = kurulanYapi();
-  return _va().replace(/<div class="yapiListe">[\s\S]*?<\/div><\/div>/, `<div class="yapiListe">${Y.map((y,i)=>`<button class="ylBtn ${i<n?'ok':i===n?'insaat':''}" data-act="yapibak" data-i="${i}">${i<n?y[0]:i===n?'🚧':'🔒'} ${esc(y[1])}${i<n?'':` <small>(${YAPI_ESIK[i]} durak)</small>`}</button>`).join('')}</div></div>`); }; }
-
-document.head.insertAdjacentHTML('beforeend', `<style>
-.arsaSahne.santiye{aspect-ratio:820/520;max-height:70vh;background:linear-gradient(#8fd3ff,#d9f1ff 45%,#7cc35a 46%,#5ea845)}
-.arsaSahne.santiye.gece{background:linear-gradient(#0b1530,#27375e 45%,#2f5a2a 46%,#1f3f1c)}
-.arsaSahne.santiye svg{position:absolute;inset:0;width:100%;height:100%}
-.arsaSahne svg .yapi,.arsaSahne svg .muhendis{position:static;transform:none;animation:none;width:auto}
-.arsaSahne svg [data-act]{cursor:pointer}
-.arsaSahne svg .yapi:hover polygon{filter:brightness(1.08)}
-.arsaSahne svg .tabela{transform-box:fill-box;transform-origin:center;filter:drop-shadow(0 3px 2px rgba(0,0,0,.35))}
-.arsaSahne svg .yapi.t-isik.calis .tabela{filter:drop-shadow(0 0 12px #ffd000)}
-.arsaSahne svg .yapi.t-fan.calis .tabela{animation:don 1s linear infinite}
-.arsaSahne svg .yapi.t-kapi.calis .tabela{animation:zip .5s ease-in-out 4}
-.arsaSahne svg .yapi.t-ses.calis .tabela{animation:salla .15s linear infinite}
-.arsaSahne svg .dalga{transform-box:fill-box;transform-origin:center;animation:dalga 1s ease-out infinite}
-.arsaSahne svg .damla{animation:zip 1s ease-in-out infinite}
-@keyframes zip{50%{transform:translateY(-12px)}}@keyframes dalga{from{transform:scale(.6);opacity:1}to{transform:scale(1.8);opacity:0}}
-.arsaSahne svg .yolda{animation:yol 14s linear infinite}@keyframes yol{0%{transform:translate(0,0)}100%{transform:translate(450px,225px)}}
-.arsaSahne svg .muhendis .yuru{animation:muhYuru 18s ease-in-out infinite alternate}.arsaSahne svg .muhendis.selam .yuru{animation-play-state:paused}
-@keyframes muhYuru{from{transform:translate(0,0)}to{transform:translate(300px,150px)}}
-.arsaSahne svg .kepce .kol{animation:kaz 2.4s ease-in-out infinite}@keyframes kaz{0%,100%{transform:rotate(0)}50%{transform:rotate(14deg)}}
-.arsaSahne svg .vinc .kanca{animation:kanca 3s ease-in-out infinite;transform-box:view-box;transform-origin:150px 24px}@keyframes kanca{0%,100%{transform:rotate(-6deg)}50%{transform:rotate(6deg)}}
-.arsaSahne svg .bulut{animation:bulutS 40s linear infinite}@keyframes bulutS{from{transform:translateX(-60px)}to{transform:translateX(700px)}}
-.arsaSahne svg .sArac.vurgu svg{filter:drop-shadow(0 0 10px #ffd000) drop-shadow(0 0 18px #ffd000);animation:zip .6s ease-in-out 5}
-.yapiMini{width:100%;max-width:420px;display:block;margin:0 auto}
-.yapiMini.demo.t-fan .tabela{transform-box:fill-box;transform-origin:center;animation:don 1.2s linear infinite}
-.yapiMini.demo.t-isik .tabela{filter:drop-shadow(0 0 14px #ffd000)}
-.yapiMini.demo.t-ses .tabela,.yapiMini.demo.t-kapi .tabela{transform-box:fill-box;transform-origin:center;animation:salla .3s linear infinite}
-.hayat{background:#fff8e1;border-left:5px solid #F2B705;padding:8px 10px;border-radius:8px}html.gece .hayat{background:#3a3220}
-.kEkran{font-size:40px;font-weight:900;letter-spacing:6px;text-align:center;background:#17262B;color:#7CFC9A;border-radius:12px;padding:8px;margin:8px auto;max-width:220px;font-family:monospace}
-.kTus{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;max-width:320px;margin:0 auto}.kTus button{font-size:28px;padding:14px 0}
-.yk{font-weight:900;font-size:18px}.yk.kuruldu{color:#2f9e5b}.yk.insaat{color:#c46a12}
-.ylBtn{background:#eef2f1;border:2px solid #dfe6e7;border-radius:12px;padding:6px 10px;font-weight:700;font-size:15px}.ylBtn.ok{background:#e3f6e8;border-color:#b6e2c2}.ylBtn.insaat{background:#fff3df;border-color:#f3c98a}
-html.gece .ylBtn{background:#22363b;border-color:#2d4247;color:#fff}html.gece .ylBtn.ok{background:#1f4a2e}html.gece .ylBtn.insaat{background:#4a3a1c}
-@media (max-width:600px){.arsaSahne.santiye{aspect-ratio:820/520 !important;margin-left:-8px;margin-right:-8px;border-radius:14px}}
-</style>`);
-
-/* ---------- tam ekran arsa: sahne bütün ekran, her şey üstteki açılır sekmede ---------- */
-{ const _va = VIEWS.arsam; VIEWS.arsam = () => {
-  let h = _va(); const a = arsaBul(S.arsa), n = kurulanYapi(), N = arsaYapilari().length;
-  const kod = (h.match(/<div class="panel arsaKod">[\s\S]*?<\/div>/) || [''])[0]; if(kod) h = h.replace(kod, '');
-  const i = h.indexOf('<div class="arsamUst">'), j = h.indexOf('<div id="arsaSahneKap">'), k = h.indexOf('<div class="sensorler">'), son = h.lastIndexOf('</div>');
-  if(i < 0 || j < 0 || k < 0) return h;
-  const ust = h.slice(i, j), sahne = h.slice(j, k), alt = h.slice(k, son);
-  const sekme = `<button class="arsaSekme ${ctx.amenu?'acik':''}" data-act="asekme" aria-expanded="${!!ctx.amenu}">${a.e} <b>${esc(a.ad)}</b> · ${n}/${N} <span class="ok">${ctx.amenu?'▴ Kapat':'☰ Menü'}</span></button>`;
-  return h.slice(0, i).replace('<div class="arsam">', '<div class="arsam tam">') + sahne + sekme
-    + `<div class="arsaMenu ${ctx.amenu?'acik':''}">${ust}${alt}</div>` + (kod ? kod.replace('panel arsaKod', 'arsaKod yuzen') : '') + h.slice(son);
-}; }
-EXTRA.asekme = () => { ctx.amenu = !ctx.amenu; render(); };
-// menüden bir şey seçilince menü kendiliğinden kapanır (sıcaklık çubuğu hariç); sahneye dokununca da kapanır
-document.addEventListener('click', e=>{ if(ctx.view!=='arsam' || !ctx.amenu || !e.target.closest) return;
-  const b = e.target.closest('.arsaMenu [data-act]'); if(b && !b.closest('.isiBtn')) arsaMenuKapa(); }, true);
-document.addEventListener('pointerdown', e=>{ if(ctx.view!=='arsam' || !ctx.amenu || !e.target.closest) return;
-  if(!e.target.closest('.arsaMenu') && !e.target.closest('.arsaSekme') && e.target.closest('.arsam')) arsaMenuKapa(); }, true);
-function arsaMenuKapa(){ ctx.amenu = false; const m = document.querySelector('.arsaMenu'); m && m.classList.remove('acik'); const s = document.querySelector('.arsaSekme'); if(s){ s.classList.remove('acik'); s.setAttribute('aria-expanded','false'); s.querySelector('.ok').textContent = '☰ Menü'; } }
-const arsaTamYer = () => { const t = document.querySelector('.arsam.tam'); if(!t) return; const u = document.querySelector('.top'); const y = u ? Math.max(0, u.getBoundingClientRect().bottom) : 0; t.style.top = y + 'px'; };
-AFTER.push(()=>{ if(ctx.view!=='arsam'){ ctx.amenu = false; return; } arsaTamYer(); const k = document.getElementById('arsaSahneKap'); if(k && k.scrollWidth > k.clientWidth){ k.scrollLeft = ctx.aKay != null ? ctx.aKay : (k.scrollWidth - k.clientWidth) / 2; k.onscroll = () => { ctx.aKay = k.scrollLeft; }; } });
-addEventListener('resize', arsaTamYer);
-document.head.insertAdjacentHTML('beforeend', `<style>
-.arsam.tam{position:fixed;left:0;right:0;bottom:0;top:52px;margin:0;padding:0;max-width:none;z-index:2;overflow:hidden}
-.arsam.tam #arsaSahneKap{position:absolute;inset:0}
-.arsam.tam .arsaSahne.santiye{width:100%;height:100% !important;aspect-ratio:auto !important;max-height:none !important;min-height:0 !important;border-radius:0;margin:0 !important;border:0}
-.arsaSekme{position:absolute;top:10px;left:50%;transform:translateX(-50%);z-index:6;border:3px solid #17262B;background:#fff;border-radius:999px;padding:8px 16px;font-size:17px;font-weight:800;white-space:nowrap;box-shadow:0 6px 16px rgba(0,0,0,.25);cursor:pointer}
-.arsaSekme .ok{background:#2E9E5B;color:#fff;border-radius:999px;padding:3px 10px;margin-left:6px;font-size:15px}
-.arsaMenu{position:absolute;top:62px;left:50%;transform:translateX(-50%);width:min(760px,calc(100% - 16px));max-height:calc(100% - 74px);overflow:auto;z-index:6;background:#fff;border:3px solid #17262B;border-radius:18px;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.3);display:none}
-.arsaMenu.acik{display:block;animation:menuAc .18s ease-out}@keyframes menuAc{from{opacity:0;transform:translate(-50%,-8px)}}
-.arsaMenu .arsamUst{flex-wrap:wrap;margin:0 0 10px}.arsaMenu .arsamUst h2{font-size:20px}.arsaMenu .sensorler{margin:0 0 10px}.arsaMenu .panel{margin:0;box-shadow:none}
-.arsaKod.yuzen{position:absolute;left:10px;bottom:10px;z-index:4;max-width:min(440px,calc(100% - 20px));background:rgba(23,38,43,.92);color:#fff;border-radius:14px;padding:8px 12px;font-size:13px}
-.arsaKod.yuzen .stepHead{color:#F2C94C;font-size:15px;margin:0 0 4px}.arsaKod.yuzen pre{margin:0;font-size:13px;background:transparent;color:#7CFC9A;padding:0;max-height:30vh;overflow:auto}.arsaKod.yuzen small{display:none}
-html.gece .arsaMenu,html.gece .arsaSekme{background:#1b2a2e;color:#fff;border-color:#4c6a70}
-@media (orientation:portrait) and (max-width:700px){.arsam.tam #arsaSahneKap{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;scrollbar-width:none}.arsam.tam .arsaSahne.santiye{width:175%;position:relative}.arsam.tam .arsaSahne.santiye .balon{left:50%;transform:translateX(-50%);max-width:80vw}.arsam.tam .arsaSahne.santiye .termo{left:calc(21.4% + 10px)}}
-@media (max-width:600px){.arsaSekme{font-size:15px;padding:6px 12px;top:8px}.arsaMenu{top:54px;max-height:calc(100% - 64px)}.arsaMenu .sensorler{gap:8px}}
-</style>`);
 </script>
 <script>
 /* =========================================================
@@ -5155,7 +4802,9 @@ const S_INSA = 3;   // bir bina kaç durakta biter
 const sGece = () => document.documentElement.classList.contains('gece') || document.body.classList.contains('gece');
 const sImg = ad => (typeof SEHIR_IMG !== 'undefined' && (SEHIR_IMG[ad + (sGece() ? '-gece' : '')] || SEHIR_IMG[ad])) || '';
 const sNokta = (u, v) => [SH.adim[0] * (u + v), SH.adim[1] * (u - v)];   // ızgara → ekran (zemin)
-const sIlerleme = () => typeof bitenDurak === 'function' ? bitenDurak() : 0;
+const tumDuraklar = () => HARITALAR.flatMap(h=>h.duraklar);
+const bitenDurak = () => ustaAktif() ? 99 : tumDuraklar().filter(durakBitti).length;
+const sIlerleme = () => bitenDurak();
 const sParca = id => typeof PARCA !== 'undefined' ? PARCA.find(p => p.id === id) : null;
 const sParcaVar = id => { const p = sParca(id); return !p || parcaAcik(p); };
 /* Kayıt: S.sehir = {bas:{binaNo: başladığı andaki biten durak sayısı}, gor:{binaNo:1}}.
@@ -5224,8 +4873,8 @@ function sehirView(){
   const xp = H ? H.duraklar.filter(durakBitti).length / H.duraklar.length : 1;
   const sorun = S_BINA.filter((x, i) => sSorun(i) != null).length;
   const act = !u ? '' : !durakAcik(u) ? (typeof haritaOdemeli === 'function' && haritaOdemeli(haritaNo(u)) ? 'tamsurum' : 'lockmsg') : (typeof SINAV !== 'undefined' && SINAV[u]) ? 'sinavac' : (typeof OGREN !== 'undefined' && OGREN[u]) ? 'ogrenac' : 'open';
-  const rail = [['map','🗺️','Görevler'],['masa','🔧','Atölye'],['parcalar','🧩','Parçalar'],['fikirac','💡','Fikirler'],['bilgi','📚','Bilgi'],['scanta','🎒','Çanta'],['ssorun','🚨','Sorunlar'],['arsam','🏗️','Arsam'],['sklasik','☰','Tümü']]
-    .filter(r => r[0] !== 'arsam' || (S && S.arsa)).map(([a, e, t]) => `<button class="sRbtn" data-act="${a}">${e}<b>${t}</b>${a === 'ssorun' && sorun ? `<i>${sorun}</i>` : ''}</button>`).join('');
+  const rail = [['map','🗺️','Görevler'],['masa','🔧','Atölye'],['parcalar','🧩','Parçalar'],['fikirac','💡','Fikirler'],['bilgi','📚','Bilgi'],['scanta','🎒','Çanta'],['ssorun','🚨','Sorunlar'],['sklasik','☰','Tümü']]
+    .map(([a, e, t]) => `<button class="sRbtn" data-act="${a}">${e}<b>${t}</b>${a === 'ssorun' && sorun ? `<i>${sorun}</i>` : ''}</button>`).join('');
   return topBar(false) + `<div class="sehir ${sGece() ? 'gece' : ''}" id="sehir">
     <div class="sDunya" id="sDunya">${h}${et}${muh}<div id="sAraclar"></div>${S_SAHA.map((s, k) => { const [x, y] = sNokta(s.gx, s.gy); return (s.vinc ? `<img class="sKaro sVinc" id="sv${k}" src="${SEHIR_IMG['vinc-0']}" alt="" style="left:${x - SH.resim/2}px;top:${y - SH.zeminDy - SH.resim/2}px;z-index:${(s.gx - s.gy + 10) * 10 + 5}">` : '') + ['dozer','damper','mikser'].map(a => `<img class="shArac" id="sm${k}${a}" alt="" draggable="false">`).join(''); }).join('')}</div>
     <div class="sUst"><span class="sAd">⭐ Level ${lv} · Mühendis ${esc(S.name || '')} · <button class="sPara" data-act="scanta">${SCOIN} ${sPara()}</button></span><span class="sXp"><i style="width:${Math.round(xp * 100)}%"></i></span></div>
