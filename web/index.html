@@ -4784,24 +4784,53 @@ const SEHIR_IMG = {"apart-balkon-1":"data:image/webp;base64,UklGRuoWAABXRUJQVlA4
 /* 14 Ara 2026 (sahip): şehir ORTADAN büyür. 9×9 ızgara, ortada kavşak (4,4); halka = level.
    Level N iken merkeze N halka uzaklığa kadar açık; kalan bölgeler bulutlu. Açık bölgedeki kurulmamış bina gri silüet. */
 const SH = {gx:9, gy:9, adim:[150, 75], resim:384, zeminDy:52.5, orta:4};
-const S_BINA = [   // yapım sırası (kayıttaki numaralar değişmez): [gx, gy, bina] — halka = binanın level'ı
-  [3,3,'kirevi'], [5,3,'kafe'], [3,5,'villa'], [6,3,'park'], [2,5,'apart-balkon'], [1,3,'okul'], [7,5,'apart-cam'], [8,3,'fabrika'],
+/* 14 Ara 2026 (sahip): BİNA ZİNCİRİ — önceki bina bitmeden sonraki açılmaz; her bina bir ders.
+   [gx, gy, id] · id = BINA_BILGI anahtarı · img = Blender görseli (yoksa "yakında", 5. adımda çizilecek). Halka ≤ level. */
+const S_BINA = [
+  [3,3,'ev'], [5,3,'sokak'], [3,5,'zil'], [5,5,'gece'], [6,3,'kavsak'], [2,5,'okul'], [6,5,'hastane'], [1,3,'sera'], [7,5,'fabrika'], [8,3,'stadyum'], [0,5,'uzay'],
 ];
+const S_SUS = [];
 const sHalka = (gx, gy) => Math.max(Math.abs(gx - SH.orta), Math.abs(gy - SH.orta));
 const sAcikHalka = () => ustaAktif() ? 99 : sLevel();
 const sYolMu = (gx, gy) => gx === SH.orta || gy === SH.orta;
-const S_SUS = [[0,2,'cim'],[4,2,'cim'],[0,4,'cim'],[4,4,'cim'],[0,5,'cim'],[1,5,'cim'],[3,5,'cim'],[4,5,'cim']];
-// Her binanın şartı: level + parça + 🪙. İnşaat başlatılınca 3 durak bitirince tamamlanır.
+// parca: hepsi çantada olmalı (parça listesinde henüz olmayan parça → bina "yakında")
 const BINA_BILGI = {
-  kirevi:        {ad:'Kır evi',  lv:1, parca:'led',   para:0,   is:'Kapı lambası kodla yanar, gece yolu aydınlatır.', kod:'digitalWrite(13, HIGH);'},
-  kafe:          {ad:'Kafe',     lv:1, parca:'res',   para:60,  is:'Tabela ışığı yanıp söner, müşteriler kafeyi uzaktan görür.', kod:'digitalWrite(9, HIGH); delay(500);'},
-  villa:         {ad:'Villa',    lv:1, parca:'kablo', para:120, is:'Bahçe lambaları sırayla yanar, yol gösterir.', kod:'for(int i=2;i<6;i++) digitalWrite(i, HIGH);'},
-  park:          {ad:'Park',     lv:2, parca:'btn',   para:150, is:'Düğmeye basınca çeşme açılır.', kod:'if(digitalRead(2)==LOW) digitalWrite(8, HIGH);'},
-  'apart-balkon':{ad:'Apartman', lv:2, parca:'buz',   para:200, is:'Kapı zili: butona basınca buzzer çalar.', kod:'tone(8, 880, 300);'},
-  okul:          {ad:'Okul',     lv:3, parca:'ldr',   para:250, is:'Hava kararınca bahçe ışıkları kendiliğinden yanar.', kod:'if(analogRead(A0) < 300) digitalWrite(13, HIGH);'},
-  'apart-cam':   {ad:'Cam kule', lv:3, parca:'pot',   para:300, is:'Ayar düğmesiyle asansör ışığının parlaklığı değişir.', kod:'analogWrite(9, analogRead(A0) / 4);'},
-  fabrika:       {ad:'Fabrika',  lv:4, parca:'servo', para:350, is:'Servo motor kapağı açıp kapatır, ürünler banda düşer.', kod:'kapak.write(90);'},
+  ev:      {ad:'Evim', img:'kirevi', lv:1, parca:['led','res'], para:0, ders:'LED yakmak',
+            is:'Kapı lambası kodla yanar, gece yolu aydınlatır.', kod:'digitalWrite(13, HIGH);',
+            adim:['LED\'in uzun (+) bacağını 13. pine bağla.', 'Kısa bacağı 220 Ω dirençle GND\'ye bağla.', 'setup içinde pinMode(13, OUTPUT); yaz.', 'loop içinde digitalWrite(13, HIGH); ile lambayı yak.']},
+  sokak:   {ad:'Sokak', img:'villa', lv:1, parca:['led','res','kablo'], para:60, ders:'Çoklu LED + döngü',
+            is:'Sokak lambaları sırayla yanar, yolu gösterir.', kod:'for(int i=2;i<6;i++) digitalWrite(i, HIGH);',
+            adim:['4 LED\'i 2, 3, 4, 5. pinlere dirençle bağla.', 'Hepsine pinMode ile OUTPUT de.', 'for döngüsüyle sırayla yak: for(int i=2; i<6; i++).', 'Aralara delay koy ki sırayla yandığı görünsün.']},
+  zil:     {ad:'Kapı zili', img:'apart-balkon', lv:2, parca:['btn','buz'], para:120, ders:'Buton + buzzer, if',
+            is:'Butona basınca kapı zili çalar.', kod:'if(digitalRead(2)==LOW) tone(8, 880, 300);',
+            adim:['Butonu 2. pine ve GND\'ye bağla.', 'Buzzer\'ın + bacağını 8. pine, − bacağını GND\'ye bağla.', 'pinMode(2, INPUT_PULLUP); yaz.', 'if(digitalRead(2)==LOW) ise tone(8, 880, 300); çal.']},
+  gece:    {ad:'Gece aydınlatma', img:'park', lv:3, parca:['ldr','led'], para:150, ders:'Işık sensörü (LDR)',
+            is:'Hava kararınca park lambaları kendiliğinden yanar.', kod:'if(analogRead(A0) < 300) digitalWrite(13, HIGH);',
+            adim:['LDR\'yi 5V ile A0 arasına, 10 kΩ direnci A0 ile GND arasına bağla.', 'analogRead(A0) ile ışığı oku.', 'Değer 300\'den küçükse (karanlık) LED\'i yak, değilse söndür.']},
+  kavsak:  {ad:'Kavşak', img:null, lv:3, parca:['led','seg7'], para:200, ders:'Trafik lambası + 7 segment',
+            is:'Trafik lambası sırayla yanar, 7 segment ekran geri sayar.', kod:'digitalWrite(kirmizi, HIGH); delay(3000);',
+            adim:['Kırmızı, sarı, yeşil LED\'i üç pine bağla.', 'Sırayla yakıp söndür, aralara delay koy.', '7 segment ekranla kalan saniyeyi göster.']},
+  okul:    {ad:'Okul ve kantin', img:'okul', lv:4, parca:['lcd','keypad'], para:250, ders:'LCD/OLED ekran + tuş takımı',
+            is:'Kantin ekranında menü yazar, tuş takımıyla sipariş verilir.', kod:'lcd.print("Tost: 20 TL");',
+            adim:['LCD ekranı I2C ile bağla (SDA → A4, SCL → A5).', 'lcd.print ile yazı yaz.', 'Tuş takımından basılan tuşu okuyup ekranda göster.']},
+  hastane: {ad:'Güvenlik ve hastane', img:null, lv:4, parca:['pir','rfid','role'], para:300, ders:'PIR, RFID, röle',
+            is:'Kartı okutan girer, hareket olunca ışık yanar, röle kapıyı açar.', kod:'if(digitalRead(PIR)==HIGH) digitalWrite(ROLE, HIGH);',
+            adim:['PIR hareket sensörünü bir pine bağla.', 'RFID okuyucuyla kart numarasını oku.', 'Doğru kartta röleyi çekip kapıyı aç.']},
+  sera:    {ad:'Çiftlik ve sera', img:null, lv:4, parca:['dht','toprak','yagmur'], para:300, ders:'Toprak nemi, DHT, yağmur',
+            is:'Toprak kuruyunca sulama açılır, yağmur yağınca kapanır.', kod:'if(analogRead(A0) > 600) digitalWrite(POMPA, HIGH);',
+            adim:['Toprak nem sensörünü A0\'a bağla.', 'DHT ile sıcaklık ve nemi oku.', 'Toprak kuruysa ve yağmur yoksa pompayı çalıştır.']},
+  fabrika: {ad:'Fabrika', img:'fabrika', lv:4, parca:['servo','motor','gaz'], para:350, ders:'DC/step motor, gaz sensörü',
+            is:'Bant motoru ürünleri taşır, gaz kaçağında alarm çalar.', kod:'kapak.write(90);',
+            adim:['Motoru motor sürücüyle bağla (doğrudan pine değil!).', 'Hızını analogWrite ile ayarla.', 'Gaz sensörü yüksek okursa motoru durdur, alarm çal.']},
+  stadyum: {ad:'Stadyum', img:null, lv:5, parca:['ses','joystick','hc'], para:400, ders:'Ses sensörü, joystick, HC-SR04',
+            is:'Gol olunca tribün sesi ışıkları yakar, joystick ile skor tabelası yönetilir.', kod:'if(analogRead(SES) > 500) gol++;',
+            adim:['Ses sensörünü analog pine bağla.', 'Joystick\'in X ve Y eksenini oku.', 'HC-SR04 ile topun kaleye girdiğini ölç.']},
+  uzay:    {ad:'Uzay üssü', img:null, lv:5, parca:['esp32'], para:500, ders:'ESP32 Wi-Fi / Bluetooth',
+            is:'Üs, Wi-Fi ile tablete veri yollar, uzaktan kumanda edilir.', kod:'WiFi.softAP("Us-1");',
+            adim:['Devre Masası\'nda kartı ESP32 yap.', 'Wi-Fi erişim noktası aç.', 'Tabletten gelen komutla ışığı yak.']},
 };
+const sImgB = b => BINA_BILGI[b] && BINA_BILGI[b].img;
+const sYakinda = b => { const B = BINA_BILGI[b]; return !B.img || B.parca.some(p => !sParca(p)); };
 const SCOIN = '<span class="scoin"></span>';
 const S_INSA = 3;   // bir bina kaç durakta biter
 const sGece = () => document.documentElement.classList.contains('gece') || document.body.classList.contains('gece');
@@ -4814,11 +4843,15 @@ const sParca = id => typeof PARCA !== 'undefined' ? PARCA.find(p => p.id === id)
 const sParcaVar = id => { const p = sParca(id); return !p || parcaAcik(p); };
 /* Kayıt: S.sehir = {bas:{binaNo: başladığı andaki biten durak sayısı}, gor:{binaNo:1}}.
    🪙 hiçbir yerde saklanmaz: her seferinde ilerlemeden hesaplanır → kayıtta sayıyı değiştirmek işe yaramaz. */
+const S_ESKI = {0:0, 2:1, 3:3, 4:2, 5:5, 7:8};   // eski sıra (kirevi,kafe,villa,park,apart-balkon,okul,apart-cam,fabrika) → yeni zincir
 function sKayit(){
-  if(!S) return {bas:{}, gor:{}};
+  if(!S) return {bas:{}, gor:{}, v:2};
+  if(S.sehir && S.sehir.v !== 2){ const E = S.sehir, Y = {v:2};
+    ['bas','gor','bit','onar'].forEach(k => { if(!E[k]) return; Y[k] = {}; Object.keys(E[k]).forEach(i => { if(S_ESKI[i] != null) Y[k][S_ESKI[i]] = E[k][i]; }); });
+    Y.bas = Y.bas || {}; S.sehir = Y; try{ save(); }catch(e){} }
   if(!S.sehir){   // eski kullanıcı: eski ilerlemesine göre bitmiş sayılan binalar korunur
-    S.sehir = {bas:{}, gor:{}}; const p = sIlerleme();
-    S_BINA.forEach((b, i) => { if((i + 1) * 3.5 <= p){ S.sehir.bas[i] = -100; S.sehir.gor[i] = 1; } });
+    S.sehir = {bas:{}, gor:{}, v:2}; const p = sIlerleme();
+    S_BINA.forEach((b, i) => { if((i + 1) * 3.5 <= p && !sYakinda(b[2]) && S_BINA.slice(0, i).every(x => !sYakinda(x[2]))){ S.sehir.bas[i] = -100; S.sehir.gor[i] = 1; } });
     try{ save(); }catch(e){}
   }
   S.sehir.gor = S.sehir.gor || {}; return S.sehir;
@@ -4834,15 +4867,18 @@ const sHarcama = () => Object.keys(sKayit().bas).reduce((t, i) => t + (sKayit().
 const sPara = () => ustaAktif() ? 9999 : Math.max(0, sKazanc() - sHarcama());
 function sBinaDurum(i){
   const b = S_BINA[i][2], B = BINA_BILGI[b], K = sKayit();
+  if(!B.img) return {asama:0, durum:'yakinda', eksik:[{t:'yakinda', y:'🔜 Yakında'}], level:B.lv};   // çizimi yok
   if(ustaAktif()) return {asama:5, durum:'bitti', kalan:0};
   if(K.bas[i] != null){
     const f = (sIlerleme() - K.bas[i]) / S_INSA;
     if(f >= 1) return {asama:5, durum:'bitti', kalan:0};
     return {asama: Math.min(4, 1 + Math.floor(f * 4)), durum:'insaat', kalan: Math.max(1, Math.ceil(K.bas[i] + S_INSA - sIlerleme()))};
   }
+  if(sYakinda(b)) return {asama:0, durum:'yakinda', eksik:[{t:'yakinda', y:'🔜 Yakında'}], level:B.lv};
   const eksik = [];
+  if(i > 0 && sBinaDurum(i - 1).durum !== 'bitti') eksik.push({t:'zincir', y:`🔗 Önce ${BINA_BILGI[S_BINA[i - 1][2]].ad}`});
   if(sLevel() < B.lv) eksik.push({t:'lv', y:`⭐ Level ${B.lv}`});
-  if(!sParcaVar(B.parca)) eksik.push({t:'parca', y:`🧩 ${sParca(B.parca).ad}`});
+  B.parca.filter(p => !sParcaVar(p)).forEach(p => eksik.push({t:'parca', y:`🧩 ${sParca(p).ad}`}));
   if(sPara() < B.para) eksik.push({t:'para', y:`${SCOIN} ${B.para}`});
   const mesgul = S_BINA.some((x, k) => K.bas[k] != null && (sIlerleme() - K.bas[k]) < S_INSA);
   if(mesgul) eksik.push({t:'mesgul', y:'🚧 Önce süren inşaatı bitir'});
@@ -4864,13 +4900,14 @@ function sehirView(){
     const bi = S_BINA.findIndex(b => b[0] === gx && b[1] === gy);
     if(bi < 0 || kapali){ h += kare(gx, gy, 'cim'); continue; }
     const b = S_BINA[bi][2], d = sBinaDurum(bi), [x, y] = sNokta(gx, gy);
-    if(d.durum === 'kilit' || d.durum === 'hazir'){ h += kare(gx, gy, 'cim') + kare(gx, gy, b + '-5', 'sSiluet' + (d.durum === 'hazir' ? ' sirada' : ''), `data-act="sbina" data-i="${bi}"`);
+    if(d.durum === 'yakinda'){ h += kare(gx, gy, 'kilitli', 'sYakin', `data-act="sbina" data-i="${bi}"`); et += `<div class="sEtiket kilit" style="left:${x}px;top:${y - 70}px">🔜 ${BINA_BILGI[b].ad}</div>`; continue; }
+    if(d.durum === 'kilit' || d.durum === 'hazir'){ h += kare(gx, gy, 'cim') + kare(gx, gy, sImgB(b) + '-5', 'sSiluet' + (d.durum === 'hazir' ? ' sirada' : ''), `data-act="sbina" data-i="${bi}"`);
       const ilk = d.eksik && d.eksik.find(e => e.t !== 'mesgul');
       et += d.durum === 'hazir' ? `<div class="sEtiket sira" style="left:${x}px;top:${y - 70}px">🏗️ ${BINA_BILGI[b].ad} kurulabilir!</div>` : `<div class="sEtiket kilit" style="left:${x}px;top:${y - 70}px">🔒 ${ilk ? ilk.y : BINA_BILGI[b].ad}</div>`; continue; }
     const so = sSorun(bi);
-    h += kare(gx, gy, `${b}-${d.asama}`, d.durum === 'insaat' ? 'insaat' : so != null ? 'bitti arizali' : 'bitti', `data-act="${so != null ? 'ssorun' : 'sbina'}" data-i="${bi}"`);
+    h += kare(gx, gy, `${sImgB(b)}-${d.asama}`, d.durum === 'insaat' ? 'insaat' : so != null ? 'bitti arizali' : 'bitti', `data-act="${so != null ? 'ssorun' : 'sbina'}" data-i="${bi}"`);
     if(so != null) et += `<div class="sEtiket sorun" style="left:${x}px;top:${y - 175}px">⚠️ ${S_SORUN[b]}</div><div class="sDuman" style="left:${x - 10}px;top:${y - 150}px">💥</div>`;
-    if(d.durum === 'insaat'){ S_SAHA.push({gx, gy, vinc: !(d.asama === 4 && /apart/.test(b))}); }
+    if(d.durum === 'insaat'){ S_SAHA.push({gx, gy, vinc: !(d.asama === 4 && /apart/.test(sImgB(b)))}); }
     if(d.durum === 'insaat') et += `<div class="sEtiket" style="left:${x}px;top:${y - 150}px">🚧 ${BINA_BILGI[b].ad} · ${d.kalan} durak</div><div class="sToz" style="left:${x - 30}px;top:${y - 20}px">💨</div><div class="sCekic" style="left:${x + 20}px;top:${y - 70}px">🔨</div>`;
 
   }
@@ -4898,18 +4935,24 @@ EXTRA.ssehir = () => { ctx = {view:'home', help:{}}; render(); };
 AFTER.push(()=>{ if(ctx.view === 'home' && ctx.klasik && !document.querySelector('[data-act=ssehir]')){ const m = document.querySelector('.home'); m && m.insertAdjacentHTML('afterbegin', '<div class="row" style="justify-content:center"><button class="go" data-act="ssehir">🏙️ Şehre dön</button></div>'); } });
 
 /* ---------- bina kartı: şartlar + inşaatı başlat ---------- */
-EXTRA.sbina = t => { const i = +t.dataset.i, [,, b] = S_BINA[i], B = BINA_BILGI[b], d = sBinaDurum(i);
-  const res = `<img src="${sImg(d.asama ? b + '-' + d.asama : b + '-5')}" alt="" class="${d.asama ? '' : 'sHayal'}" style="width:min(300px,78vw);display:block;margin:0 auto">`;
-  const asamalar = `<div class="sAsamalar">${[1,2,3,4,5].map(k => `<img src="${SEHIR_IMG[b + '-' + k]}" class="${k <= d.asama ? 'ok' : ''}" alt="">`).join('')}</div>`;
-  const pc = sParca(B.parca), sart = [
+EXTRA.sbina = t => { const i = +t.dataset.i, [,, b] = S_BINA[i], B = BINA_BILGI[b], d = sBinaDurum(i), im = sImgB(b);
+  const res = im ? `<img src="${sImg(d.asama ? im + '-' + d.asama : im + '-5')}" alt="" class="${d.asama ? '' : 'sHayal'}" style="width:min(300px,78vw);display:block;margin:0 auto">` : `<div class="sYakinKutu">🔜</div>`;
+  const asamalar = im ? `<div class="sAsamalar">${[1,2,3,4,5].map(k => `<img src="${SEHIR_IMG[im + '-' + k]}" class="${k <= d.asama ? 'ok' : ''}" alt="">`).join('')}</div>` : '';
+  const onceki = i > 0 ? S_BINA[i - 1][2] : null, oncekiOk = !onceki || sBinaDurum(i - 1).durum === 'bitti';
+  const parcalar = B.parca.map(id => { const pc = sParca(id), var_ = pc && sParcaVar(id); return `<span class="sParca ${var_ ? 'ok' : ''}">${var_ ? '✅' : pc ? '⬜' : '🔜'} ${pc ? esc(pc.ad) : esc(S_PARCA_YAKIN[id] || id)}</span>`; }).join('');
+  const sart = [
+    ...(onceki ? [[oncekiOk, `🔗 Önce ${BINA_BILGI[onceki].ad}`, oncekiOk ? 'bitti' : 'zincirde önceki bina bitmeli']] : []),
     [sLevel() >= B.lv, `⭐ Level ${B.lv}`, `şu an Level ${sLevel()}`],
-    [sParcaVar(B.parca), `🧩 ${pc ? pc.ad : B.parca}`, sParcaVar(B.parca) ? 'çantanda var' : 'görevlerde kazanılır'],
     [sPara() >= B.para || sKayit().bas[i] != null, `${SCOIN} ${B.para}`, `sende ${sPara()} ${SCOIN}`]];
-  const sartlar = d.durum === 'bitti' || d.durum === 'insaat' ? '' : `<div class="sSart">${sart.map(([ok, ad, not]) => `<div class="${ok ? 'ok' : ''}">${ok ? '✅' : '⬜'} <b>${ad}</b> <small>${not}</small></div>`).join('')}</div>`;
-  const durum = d.durum === 'bitti' ? '✅ Bitti, şehrinde çalışıyor' : d.durum === 'insaat' ? `🚧 İnşaatta · ${d.kalan} görev sonra bitecek` : d.durum === 'hazir' ? '🏗️ Bütün şartlar tamam, inşaatı başlatabilirsin!' : (d.eksik.some(e => e.t === 'mesgul') && d.eksik.length === 1 ? '🚧 Önce süren inşaatı bitir.' : '🔒 Eksik şartları tamamla.');
-  sheet(`${d.durum === 'bitti' ? '🏢' : d.durum === 'insaat' ? '🚧' : d.durum === 'hazir' ? '🏗️' : '🔒'} ${B.ad}`, `${res}
+  const sartlar = d.durum === 'bitti' || d.durum === 'insaat' || d.durum === 'yakinda' ? '' : `<div class="sSart">${sart.map(([ok, ad, not]) => `<div class="${ok ? 'ok' : ''}">${ok ? '✅' : '⬜'} <b>${ad}</b> <small>${not}</small></div>`).join('')}</div>`;
+  const durum = d.durum === 'yakinda' ? '🔜 Bu binanın çizimi ve parçaları hazırlanıyor. Yakında gelecek!' : d.durum === 'bitti' ? '✅ Bitti, şehrinde çalışıyor' : d.durum === 'insaat' ? `🚧 İnşaatta · ${d.kalan} görev sonra bitecek` : d.durum === 'hazir' ? '🏗️ Bütün şartlar tamam, inşaatı başlatabilirsin!' : (d.eksik.some(e => e.t === 'mesgul') && d.eksik.length === 1 ? '🚧 Önce süren inşaatı bitir.' : '🔒 Eksik şartları tamamla.');
+  sheet(`${d.durum === 'bitti' ? '🏢' : d.durum === 'insaat' ? '🚧' : d.durum === 'hazir' ? '🏗️' : d.durum === 'yakinda' ? '🔜' : '🔒'} ${B.ad} · ${i + 1}. bina`, `${res}
     <p class="yk ${d.durum === 'bitti' ? 'kuruldu' : 'insaat'}">${durum}</p>${sartlar}${d.durum === 'hazir' ? `<div class="row" style="justify-content:center"><button class="go" data-act="sinsa" data-i="${i}">🏗️ İnşaatı başlat${B.para ? ` · ${SCOIN} ${B.para}` : ''}</button></div>` : ''}
-    ${asamalar}<p><b>🔧 Ne işe yarar?</b> ${B.is}</p><p><b>💻 Çalıştıran kod:</b> <code>${esc(B.kod)}</code></p>`); };
+    <p><b>📘 Ders:</b> ${esc(B.ders)}</p><p><b>🧩 Gereken parçalar:</b></p><div class="sParcalar">${parcalar}</div>
+    <p><b>🛠️ Nasıl yapılır?</b></p><ol class="sAdim">${B.adim.map(x => `<li>${esc(x)}</li>`).join('')}</ol>
+    ${asamalar}<p><b>🔧 Ne işe yarar?</b> ${esc(B.is)}</p><p><b>💻 Çalıştıran kod:</b> <code>${esc(B.kod)}</code></p>`); };
+const S_PARCA_YAKIN = {seg7:'7 segment ekran', lcd:'LCD / OLED ekran', keypad:'Tuş takımı', pir:'PIR hareket sensörü', rfid:'RFID kart okuyucu', role:'Röle',
+  toprak:'Toprak nem sensörü', yagmur:'Yağmur sensörü', motor:'DC / step motor', gaz:'Gaz sensörü', ses:'Ses sensörü', joystick:'Joystick', esp32:'ESP32 kartı'};
 EXTRA.sinsa = t => { const i = +t.dataset.i, d = sBinaDurum(i); if(d.durum !== 'hazir') return;
   sKayit().bas[i] = sIlerleme(); save(); closeSheet(); render();
   toast(`🏗️ Kazı başladı! ${S_INSA} görev bitir, <b>${BINA_BILGI[S_BINA[i][2]].ad}</b> kat kat yükselsin.`); };
@@ -4920,9 +4963,9 @@ AFTER.push(() => { if(ctx.view !== 'home' || !document.getElementById('sehir') |
 /* ---------- şehirde sorun = kodda hata ----------
    Bina bittikten 2 görev sonra o binanın arızası çıkar (bilgi.js ARIZALAR). Bina kırmızı yanıp söner.
    Çocuk kodu okuyup hatayı bulunca bina yeniden çalışır (+40 🪙, arizaCozulen'den hesaplanır). */
-const S_ARIZA = {kirevi:0, kafe:1, villa:7, park:2, 'apart-balkon':4, okul:3, 'apart-cam':6, fabrika:5};
-const S_SORUN = {kirevi:'Kır evinin kapı lambası yanmıyor!', kafe:'Kafenin tabelası hiç sönmüyor!', villa:'Villanın bahçe lambaları çalışmıyor!', park:'Çeşme kendi kendine açılıyor!',
-  'apart-balkon':'Apartman kapı sayacı hep 1 gösteriyor!', okul:'Okulun ışıkları gündüz yanıyor!', 'apart-cam':'Asansör ekranı bir şey yazmıyor!', fabrika:'Fabrikanın kapak kolu garip davranıyor!'};
+const S_ARIZA = {ev:0, sokak:7, zil:2, gece:3, kavsak:1, okul:6, hastane:4, fabrika:5};
+const S_SORUN = {ev:'Evin kapı lambası yanmıyor!', sokak:'Sokak lambaları çalışmıyor!', zil:'Kapı zili kendi kendine çalıyor!', gece:'Park lambaları gündüz yanıyor!',
+  kavsak:'Trafik lambası hiç sönmüyor!', okul:'Kantin ekranı bir şey yazmıyor!', hastane:'Hastane giriş sayacı hep 1 gösteriyor!', fabrika:'Fabrikanın kapak kolu garip davranıyor!'};
 function sSorun(i){
   const b = S_BINA[i][2], ai = S_ARIZA[b]; if(ai == null || typeof ARIZALAR === 'undefined' || (S.ariza || {})[ai]) return null;
   if(sBinaDurum(i).durum !== 'bitti') return null;
@@ -4933,7 +4976,7 @@ EXTRA.ssorun = t => {
   const i = t && t.dataset && t.dataset.i != null ? +t.dataset.i : S_BINA.findIndex((x, k) => sSorun(k) != null);
   if(i < 0){ sheet('🚨 Şehir sorunsuz', `<p class="say">Şu an bozuk bina yok. 👏 Binalar bittikçe bazen arıza çıkar; o zaman bina kırmızı yanıp söner.</p><div class="row"><button class="alt" data-act="ariza">🛠️ Arıza alıştırmaları</button></div>`); return; }
   const b = S_BINA[i][2];
-  sheet(`🚨 ${BINA_BILGI[b].ad}: arıza!`, `<img src="${sImg(b + '-5')}" alt="" class="sBozukR" style="width:min(240px,64vw);display:block;margin:0 auto">
+  sheet(`🚨 ${BINA_BILGI[b].ad}: arıza!`, `<img src="${sImg(sImgB(b) + '-5')}" alt="" class="sBozukR" style="width:min(240px,64vw);display:block;margin:0 auto">
     <p class="yk insaat">⚠️ ${S_SORUN[b]}</p><p>Mühendis, bu binanın kodunda bir hata var. Kodu oku, hatayı bul, bina yeniden çalışsın!</p>
     <div class="row" style="justify-content:center"><button class="go" data-act="sonar" data-i="${i}">🔧 Kodu incele</button></div>`); };
 EXTRA.sonar = t => { const i = +t.dataset.i; closeSheet(); ctx = {view:'ariza', help:{}, ai:S_ARIZA[S_BINA[i][2]], sOnar:i}; render(); };
@@ -4950,7 +4993,7 @@ AFTER.push(() => { if(ctx.view !== 'home' || !document.getElementById('sehir')) 
 EXTRA.scanta = () => {
   const parca = (typeof PARCA !== 'undefined' ? PARCA : []).map(p => { const v = parcaAcik(p); return `<div class="rafK ${v ? '' : 'yok'}" title="${esc(p.ad)}">${v ? p.img() : '<span class="rafS">❔</span>'}<b>${v ? esc(p.ad) : '???'}</b></div>`; }).join('');
   const arac = HARITALAR.map(h => { const v = ustaAktif() || (S.garaj || {})[h.arac]; return `<div class="rafK ${v ? '' : 'yok'}">${v && typeof aracSVG === 'function' ? aracSVG(h.arac) : '<span class="rafS">🚧</span>'}<b>${v ? esc(h.aracAd) : esc(h.ad) + ' bitince'}</b></div>`; }).join('');
-  const bina = S_BINA.map((x, i) => { const v = sBinaDurum(i).durum === 'bitti'; return `<div class="rafK ${v ? '' : 'yok'}"><img src="${SEHIR_IMG[x[2] + '-5']}" alt=""><b>${BINA_BILGI[x[2]].ad}</b></div>`; }).join('');
+  const bina = S_BINA.filter(x => sImgB(x[2])).map(x => { const i = S_BINA.indexOf(x), v = sBinaDurum(i).durum === 'bitti'; return `<div class="rafK ${v ? '' : 'yok'}"><img src="${SEHIR_IMG[sImgB(x[2]) + '-5']}" alt=""><b>${BINA_BILGI[x[2]].ad}</b></div>`; }).join('');
   sheet('🎒 Çantam ve atölye rafım', `<div class="sCuzdan">${SCOIN} <b>${sPara()}</b> <small>Her görev +30 · harita sınavı +100 · arıza çözmek +40 · harita bitirmek +50</small></div>
     <h3 class="rafB">🧩 Parçalar</h3><div class="raf">${parca}</div>
     <h3 class="rafB">🚜 Garajım</h3><div class="raf">${arac}</div>
@@ -5033,6 +5076,9 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 .sDunya{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
 .sKaro{position:absolute;width:384px;height:384px;max-width:none;pointer-events:none}
 .sKaro[data-act]{pointer-events:auto;cursor:pointer;-webkit-mask:radial-gradient(ellipse 46% 40% at 50% 58%,#000 98%,transparent 100%);mask:radial-gradient(ellipse 46% 40% at 50% 58%,#000 98%,transparent 100%)}
+.sYakinKutu{font-size:90px;text-align:center;line-height:1.2}.sParcalar{display:flex;flex-wrap:wrap;gap:6px}.sParca{background:#eef2f1;border-radius:999px;padding:4px 10px;font-weight:700}.sParca.ok{background:#e3f6e8}
+html.gece .sParca{background:#24363b}html.gece .sParca.ok{background:#1f4a2e}.sAdim{margin:4px 0 10px;padding-left:22px}.sAdim li{margin:3px 0}
+.sKaro.sYakin{filter:grayscale(1);opacity:.7}
 .sKaro.sSiluet{filter:grayscale(1) brightness(1.15) contrast(.55);opacity:.55}.sKaro.sSiluet.sirada{opacity:.8;filter:grayscale(.6) contrast(.8)}
 .sBulut{position:absolute;width:330px;height:180px;transform:translate(-50%,-50%);z-index:880;pointer-events:none;border-radius:50%;
   background:radial-gradient(ellipse 50% 50% at 50% 55%,rgba(255,255,255,.98) 0 55%,rgba(255,255,255,.85) 68%,rgba(255,255,255,0) 100%);animation:sBulutK 7s ease-in-out var(--d,0s) infinite alternate}
