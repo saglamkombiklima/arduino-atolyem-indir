@@ -4032,7 +4032,8 @@ function tamSehir(){
 const UZAK = {acik:location.host === 'autocity.local' || /oyna=1/.test(location.search), url:'https://atolye-bulut.saglamteknikk2.workers.dev', cihaz:'autocitynotlar'};
 if(UZAK.acik){
   UZAK.ad = localStorage.getItem('oyuncuAdi') || '';
-  // profil: ilk açılışta ad sorulur; ad girilince oyun sıfırdan başlar (normal oyun, hile yok)
+  // profil: ilk açılışta ad sorulur; eski kayıt oyun başlamadan silinir (APK'da sayfa yenileme çalışmaz: reload YOK)
+  if(!UZAK.ad){ localStorage.removeItem(KAYIT); localStorage.removeItem('tamSehir2'); localStorage.removeItem('uzakOturum'); }
   if(!UZAK.ad) addEventListener('DOMContentLoaded', () => { const d = document.createElement('div'); d.id = 'profilEkran';
     d.style.cssText = 'position:fixed;inset:0;z-index:200;background:linear-gradient(135deg,#16273f,#1d6b3d);display:flex;align-items:center;justify-content:center;font-family:inherit';
     d.innerHTML = `<div style="background:#fff;border-radius:24px;padding:24px;width:min(360px,88vw);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.3)">
@@ -4068,8 +4069,8 @@ if(UZAK.acik){
 
 function profilKur(){ const i = document.getElementById('profilAd'), ad = (i && i.value || '').trim().replace(/\s+/g, ' ');
   if(ad.length < 2) return tost('Adını yaz (en az 2 harf).');
-  try { if(app) app.ticker.stop(); } catch(e){} O = null; localStorage.removeItem(KAYIT); localStorage.removeItem('tamSehir2');
-  localStorage.setItem('oyuncuAdi', ad); localStorage.setItem('sifirdan1', '1'); localStorage.removeItem('uzakOturum');
-  iz('profil', ad); location.reload(); }
+  localStorage.setItem('oyuncuAdi', ad); localStorage.setItem('sifirdan1', '1'); UZAK.ad = ad;
+  const d = document.getElementById('profilEkran'); if(d) d.remove(); iz('profil', ad); try { kaydet(); } catch(e){}
+  tost(`👋 Hoş geldin ${ad}! Şehrin sıfırdan başlıyor.`); }
 </script>
 </body></html>
