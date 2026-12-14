@@ -685,11 +685,16 @@ const MASA_BANT_DY = 340, RAIL_U = {'-':124, '+':104};
 const MRAIL_U = {'+':110, '-':130}, MRAIL_A = {'-':350, '+':370}, MROWS_B = [250,270,290,310,330];
 const bantOf = y => y >= 440 ? 1 : 0;
 const masaIzgaraMi = () => typeof masaZeminMi==='function' && masaZeminMi();
-function railY(p){ const m = masaIzgaraMi(); return (p.b?MASA_BANT_DY:0) + (p.u ? (m?MRAIL_U:RAIL_U)[p.s] : (m?MRAIL_A:RAIL_Y)[p.s]); }
+// TAM ZEMİN (izgara 3): masa baştan sona hat çiftleriyle dolu. Çift r: üst satır y=110+240r, alt satır +20; çift r'de üstteki '+', tek r'de '−'.
+// İki çift arasında 10 sıra delik: üst 5'li grup ve alt 5'li grup (her grup aynı sütunda kendi içinde bağlı).
+const ZP = 240, mod = (a,n) => ((a%n)+n)%n;
+const zRailY = p => 110 + ZP*p.r + ((mod(p.r,2)===0) === (p.s==='+') ? 0 : 20);
+function railY(p){ const m = masaIzgaraMi(); if(m && p.r!=null) return zRailY(p); return (p.b?MASA_BANT_DY:0) + (p.u ? (m?MRAIL_U:RAIL_U)[p.s] : (m?MRAIL_A:RAIL_Y)[p.s]); }
 function ptXY(p){ return p.k==='pin' ? PIN(p.n) : p.k==='rail' ? [p.x, railY(p)] : [p.x,p.y]; }
 function netOf(p){
   if(p.k==='pin'){ const n=String(p.n); return n.startsWith('GND') ? 'GND' : 'P'+n; }
-  if(p.k==='rail') return 'R'+p.s + (p.u?'u':'') + (p.b?'b':'');
+  if(p.k==='rail') return p.r!=null && masaIzgaraMi() ? 'R'+p.s+'@'+p.r : 'R'+p.s + (p.u?'u':'') + (p.b?'b':'');
+  if(masaIzgaraMi()){ const m = mod(p.y-110, ZP); return 'H'+Math.floor((p.y-110)/ZP)+(m<=120?'T':'B')+p.x; }
   const b = bantOf(p.y), y = p.y - b*MASA_BANT_DY;
   return (y<=240 ? 'T' : 'B') + p.x + (b ? 'b' : '');
 }
@@ -1435,9 +1440,7 @@ const blokOf = x => Math.floor((x-350)/20/MASA_BLOK);
 function tahtaNoktalari(){
   const pts=[];
   if(!masaZeminMi()){ COLS.forEach(x=>{ ROWS_T.concat(ROWS_B).forEach(y=>pts.push({k:'hole',x,y})); pts.push({k:'rail',s:'-',x}); pts.push({k:'rail',s:'+',x}); }); return pts; }
-  for(let b=0;b<MASA_BANT_SAY;b++){ const dy=b*MASA_BANT_DY, B=b?{b:1}:{};
-    MCOLS.forEach(x=>{ ROWS_T.concat(MROWS_B).forEach(y=>pts.push({k:'hole',x,y:y+dy})); ['-','+'].forEach(s=>{ pts.push({k:'rail',s,x,...B}); pts.push({k:'rail',s,x,u:1,...B}); }); }); }
-  return pts;
+  return pts;   // tam zemin: delikler sonsuz ızgara, nearestPt hesapla bulur (masa2.js masaNokta)
 }
 function allPoints(){
   const pts=tahtaNoktalari();
@@ -1447,10 +1450,10 @@ function allPoints(){
 function nearestPt(x,y){ let best=null, bd=14; allPoints().forEach(p=>{ const [px,py]=ptXY(p), d=Math.hypot(px-x,py-y); if(d<bd){ bd=d; best=p; } }); return best; }
 const ptName = p => {
   if(p.k==='pin') return String(p.n).startsWith('GND')?'GND':p.n+(typeof p.n==='number'?'. pin':'');
-  if(p.k==='rail') return (p.u?'üstteki ':masaZeminMi()?'alttaki ':'') + (p.s==='-'?'mavi (−) ray':'kırmızı (+) ray');
+  if(p.k==='rail' && masaZeminMi()) return p.s==='-' ? 'mavi (−) çizgi' : 'kırmızı (+) çizgi';
+  if(p.k==='rail') return (p.u?'üstteki ':'') + (p.s==='-'?'mavi (−) ray':'kırmızı (+) ray');
   if(!masaZeminMi()) return `sütun ${COLS.indexOf(p.x)+1}${'abcdefghij'[ROWS_T.concat(ROWS_B).indexOf(p.y)]}`;
-  const b = bantOf(p.y), y = p.y - b*MASA_BANT_DY, alt = y > 240;
-  return `${b?'alttaki ':''}${alt?'çizginin altı':'çizginin üstü'}, ${MCOLS.indexOf(p.x)+1}. sıra`;
+  return mod(p.y-110, ZP) <= 120 ? 'delik (üstteki 5\'li grup)' : 'delik (alttaki 5\'li grup)';
 };
 function masaView(){
   const M = masaData(), tool = ctx.tool || 'sec';
@@ -1483,7 +1486,7 @@ AFTER.push(()=>{
 const OFS = t => t==='seg7' ? 70 : t==='hc' ? 30 : ['pot','servo','dht'].includes(t) ? 20 : 10;
 const fits = pt => { const h = Object.values(legsOf(pt)).filter(q=>q.k==='hole');
   if(!masaZeminMi()) return h.every(q=>COLS.includes(q.x));
-  return h.every(q=>MCOLS.includes(q.x)); };
+  return h.every(q=>masaDelikMi(q.x, q.y)); };
 function legHoles(pt){ return Object.values(legsOf(pt)).filter(p=>p.k==='hole').map(p=>p.x+':'+p.y); }
 function busy(holes, skip){ const M=masaData(); const used=new Set(); M.parts.forEach(p=>{ if(p.id!==skip) legHoles(p).forEach(h=>used.add(h)); }); return holes.some(h=>used.has(h)); }
 function masaTap(e){
@@ -1510,14 +1513,14 @@ function masaTap(e){
   }
   const h = nearestPt(sp.x, sp.y); if(!h){ say('Bir deliğe ya da pine daha yakın dokun.'); return true; }
   if(['led','btn','buz','ldr','pot','servo','hc','dht','seg7'].includes(tool)){
-    if(h.k!=='hole') { say('Bu parça breadboard deliklerine takılır.'); return true; }
+    if(h.k!=='hole') { say('Bu parça masadaki deliklere takılır (çizgilerin arasına).'); return true; }
     const p = {id:'m'+(M.nid++), type:tool, x:h.x+OFS(tool), y:h.y, color:ctx.ledc||'#E0352B'};
     if(!fits(p)){ M.nid--; say('Sağında yeterli boş sütun yok, biraz sola tak.'); return true; }
     if(busy(legHoles(p))){ M.nid--; say('O delikler dolu, başka yere tak.'); return true; }
     M.parts.push(p); save(); masaRedraw(); return true;
   }
   if(tool==='res220'||tool==='res10k'||tool==='kablo'){
-    if(tool!=='kablo' && h.k==='pin'){ say('Direnci breadboard\'a tak; Arduino\'ya kabloyla bağlanır.'); return true; }
+    if(tool!=='kablo' && h.k==='pin'){ say('Direnci masadaki deliklere tak; Arduino\'ya kabloyla bağlanır.'); return true; }
     if(!ctx.pend){ ctx.pend=h; masaRedraw(); return true; }
     if(netOf(ctx.pend)===netOf(h) && tool!=='kablo'){ say('İki uç aynı sütunda olursa direnç işe yaramaz, başka sütun seç.'); return true; }
     if(tool==='kablo') M.wires.push({id:'k'+(M.nid++), a:ctx.pend, b:h, c:ctx.wirec||'#F2B705'});
@@ -3682,7 +3685,7 @@ function masaPos(){ const M = masaData(); M.pos = M.pos || {u:[0,0], b:[0,0]}; M
 { const _sc = sceneSVG; sceneSVG = function(L, st={}, o={}){
   if(!masaAcikMi() || o.upto!=null) return _sc(L, st, o);
   masaPos(); const [ux,uy] = MOFS.u, [bx,by] = MOFS.b, d = MD.s && MD.s.mode && MD.s.d ? MD.s.d : [0,0];
-  let body = DEFS() + `<g transform="translate(${bx} ${by})">${masaNoktalar()}</g><g data-drag="u" transform="translate(${ux} ${uy})">${typeof kartCiz==='function' ? kartCiz(st) : dUNO(st)}</g><g transform="translate(${bx} ${by})">${dMasaBB()}</g>`;
+  let body = DEFS() + `<g transform="translate(${bx} ${by})">${masaNoktalar()}${dMasaBB()}</g><g data-drag="u" transform="translate(${ux} ${uy})">${typeof kartCiz==='function' ? kartCiz(st) : dUNO(st)}</g>`;
   L.wires.forEach(w=>{ let h = wirePath(autoWire(w.a,w.b), w.c, {id:w.id, cls:o.sel===w.id?'selWire':''}); if(MD.s && MD.s.mode==='wire' && MD.s.wid===w.id) h = `<g class="tasiniyor" transform="translate(${d[0]} ${d[1]})">${h}</g>`; body += h; });
   L.parts.filter(p=>p.type!=='res').concat(L.parts.filter(p=>p.type==='res')).forEach(pt=>{
     let h = drawPart(pt, st); if(o.sel===pt.id) h = `<g class="selPart">${h}</g>`;
@@ -3697,18 +3700,36 @@ function masaPos(){ const M = masaData(); M.pos = M.pos || {u:[0,0], b:[0,0]}; M
 
 /* Masa = masanın kendisi delikli: breadboard yok, harf/numara yok. Yalnız + ve − ray çizgileri.
    Delikler masanın 20'lik nokta ızgarası; çizgilerin üstündeki/altındaki noktalar raydır. */
+/* TAM ZEMİN: masanın her yerinde + ve − hat çiftleri; aralarında delikler (sonsuz gibi) */
+const ZX0 = -2690, ZX1 = 3490, ZR0 = -8, ZR1 = 11;
+const ZRENK = {'+':'#E0352B', '-':'#2463D1'};
 function dMasaBB(){
-  const x0 = MCOLS[0], x1 = MCOLS[MCOLS.length-1];
   let s = '';
-  for(let b=0;b<MASA_BANT_SAY;b++){ const dy = b*MASA_BANT_DY;
-    [[MRAIL_U['+']-10,'#E0352B','+'],[MRAIL_U['-']+10,'#2463D1','−'],[MRAIL_A['-']-10,'#2463D1','−'],[MRAIL_A['+']+10,'#E0352B','+']].forEach(([y,c,t])=>{
-      s += `<line x1="${x0-10}" y1="${y+dy}" x2="${x1+10}" y2="${y+dy}" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`;
-      const ty = (t==='+' ? (y<200?y+10:y-10) : (y<200?y-10:y+10)) + dy + 5;
-      s += `<text x="${x0-26}" y="${ty}" font-size="16" fill="${c}" font-weight="900">${t}</text><text x="${x1+16}" y="${ty}" font-size="16" fill="${c}" font-weight="900">${t}</text>`;
+  for(let r=ZR0; r<=ZR1; r++){
+    const ust = mod(r,2)===0 ? '+' : '-', alt = ust==='+' ? '-' : '+', y0 = 110 + ZP*r;
+    [[y0-10, ust, y0+5],[y0+30, alt, y0+25]].forEach(([y,t,ty])=>{
+      s += `<line x1="${ZX0}" y1="${y}" x2="${ZX1}" y2="${y}" stroke="${ZRENK[t]}" stroke-width="3"/>`;
+      for(let x=ZX0+150; x<ZX1; x+=600) s += `<text x="${x-5}" y="${ty}" font-size="16" fill="${ZRENK[t]}" font-weight="900" text-anchor="middle">${t==='+'?'+':'−'}</text>`;
     });
   }
   return s;
 }
+/* Arduino'nun altı delik sayılmaz (kartın üstüne parça takılmaz) */
+function unoAltinda(x, y){ const [ux,uy] = MOFS.u, [bx,by] = MOFS.b, X = x+bx-ux, Y = y+by-uy; return X>-12 && X<334 && Y>48 && Y<312; }
+function masaDelikMi(x, y){ const m = mod(y-110, ZP); return mod(x,20)===10 && mod(y,20)===10 && x>=ZX0+10 && x<=ZX1-10 && m>=40 && m<=220 && !unoAltinda(x, y); }
+/* dokunulan noktaya en yakın delik/hat (masa koordinatı) */
+function masaNokta(x, y){
+  const gx = Math.round((x-10)/20)*20+10, gy = Math.round((y-10)/20)*20+10;
+  if(Math.hypot(gx-x, gy-y) >= 14 || gx<ZX0+10 || gx>ZX1-10 || unoAltinda(gx, gy)) return null;
+  const m = mod(gy-110, ZP), r = Math.floor((gy-110)/ZP);
+  if(m===0 || m===20){ const ust = mod(r,2)===0 ? '+' : '-'; return {k:'rail', s: m===0 ? ust : (ust==='+'?'-':'+'), x:gx, r}; }
+  return {k:'hole', x:gx, y:gy};
+}
+{ const _np = nearestPt; nearestPt = function(x, y){
+  const a = _np(x, y); if(!masaZeminMi()) return a;
+  const [bx,by] = MOFS.b, h = masaNokta(x-bx, y-by); if(!h) return a; if(!a) return h;
+  const [ax,ay] = ptXY(a), [hx,hy] = ptXY(h); return Math.hypot(ax-x,ay-y) <= Math.hypot(hx-x,hy-y) ? a : h;
+}; }
 /* masanın noktaları (delikler): SVG deseni, deliklerle birebir aynı yerde */
 const masaNoktalar = () => `<defs><pattern id="mNokta" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r="2" fill="#bfc3ba"/></pattern></defs><rect x="-3010" y="-2010" width="7000" height="5000" fill="url(#mNokta)"/>`;
 /* eski masa kayıtları ve örnek devreler: alt yarı (262..342) masada 250..330'a oturur */
@@ -3719,8 +3740,18 @@ function masaIzgaraCevir(L){
   L.wires = L.wires.map(w=>({...w, a:mDelikCevir(w.a), b:mDelikCevir(w.b)}));
   return L;
 }
-{ const _md = masaData; masaData = function(){ const M = _md(); if(M.izgara!==2){ masaIzgaraCevir(M); M.izgara = 2; } return M; }; }
-{ const _pl = projLayout; projLayout = function(p){ const L = _pl(p); return masaZeminMi() ? masaIzgaraCevir(L) : L; }; }
+/* izgara 3 (tam zemin): ray u/b → çift numarası r; eski 2. bant (y>=440) 140 aşağı kayar */
+const z3Nokta = q => { if(!q) return q;
+  if(q.k==='rail' && q.r==null){ const r = (q.u ? 0 : 1) + (q.b ? 2 : 0); const {u, b, ...k} = q; return {...k, r}; }
+  if(q.k==='hole' && q.y>=440) return {...q, y:q.y+140};
+  return q; };
+function masaZemin3(L){
+  L.parts = L.parts.map(p=>p.type==='res' ? {...p, a:z3Nokta(p.a), b:z3Nokta(p.b)} : (p.y>=440 ? {...p, y:p.y+140} : p));
+  L.wires = L.wires.map(w=>({...w, a:z3Nokta(w.a), b:z3Nokta(w.b)}));
+  return L;
+}
+{ const _md = masaData; masaData = function(){ const M = _md(); if(!M.izgara){ masaIzgaraCevir(M); M.izgara = 2; } if(M.izgara===2){ masaZemin3(M); M.izgara = 3; } return M; }; }
+{ const _pl = projLayout; projLayout = function(p){ const L = _pl(p); return masaZeminMi() ? masaZemin3(masaIzgaraCevir(L)) : L; }; }
 /* yakınlaştırma: ekran hep dolu kalır, yalnız masanın görünen kısmı değişir */
 const MV = {cx:400, cy:220};
 function masaVB(){ const z = ctx.zoom||1, w = 920/z, h = 500/z; return `${(MV.cx-w/2).toFixed(1)} ${(MV.cy-h/2).toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}`; }
@@ -3784,7 +3815,7 @@ EXTRA.mseccevir = () => { const p = masaData().parts.find(x=>x.id===ctx.sel); if
 EXTRA.msecdeger = () => { const id = ctx.sel; ctx.sel = null; masaRedraw(); direncSor(id); };
 EXTRA.msecbirak = () => { ctx.sel = null; masaRedraw(); };
 document.addEventListener('contextmenu', e=>{ if(masaAcikMi() && e.target.closest && e.target.closest('#masaCanvas')) e.preventDefault(); });
-TURLAR.masa = [['[data-act=mac][data-k=parca]','Parçalar burada: LED, direnç, buton... Birini seç.'],['#masaCanvas svg','Breadboard\'da bir deliğe dokun, parça takılsın. Parçaya basılı tutarsan taşıyabilir ya da çöpe atabilirsin. Arduino\'yu ve breadboard\'u sürükleyebilirsin.'],['[data-act=simgo]','Başlat\'a bas, devren çalışsın!'],['[data-act=mkod]','Kodunu yazmak için buraya dokun.']];
+TURLAR.masa = [['[data-act=mac][data-k=parca]','Parçalar burada: LED, direnç, buton... Birini seç.'],['#masaCanvas svg','Masada bir deliğe dokun, parça takılsın. Kırmızı (+) ve mavi (−) çizgiler boydan boya bağlıdır. Parçaya basılı tutarsan taşıyabilir ya da çöpe atabilirsin. Arduino\'yu sürükleyebilirsin.'],['[data-act=simgo]','Başlat\'a bas, devren çalışsın!'],['[data-act=mkod]','Kodunu yazmak için buraya dokun.']];
 
 /* ---------- dirence dokun: değerini yaz ---------- */
 { const _tap = masaTap; masaTap = function(e){
@@ -4685,6 +4716,22 @@ document.addEventListener('input', e=>{
   return _tap(e);
 }; }
 document.addEventListener('pointerdown', e=>{ const d = document.getElementById('sensPop'); if(d && !d.contains(e.target) && !(e.target.closest && e.target.closest('#app [data-part]'))) sensKapat(); }, true);
+/* simülasyon çalışırken sahne her karede yeniden çizilir; basıp bırakma arasında eleman değişince "tık" kaybolur.
+   Bu yüzden sensörü bas-bırak ile yakala: aynı yerde kısa dokunuş = ayar çubuğu */
+const SDOKUN = {p:null};
+function sensAltinda(x, y){
+  const parts = ctx.view==='masa' ? masaData().parts : (P[ctx.id] ? projLayout(P[ctx.id]).parts : []);
+  return parts.find(q=>{ if(!SENS_AYAR[q.type]) return false; const s = document.querySelector(`#app #simScene [data-part="${q.id}"]`); if(!s) return false; const r = s.getBoundingClientRect(); return x>=r.left && x<=r.right && y>=r.top && y<=r.bottom; });
+}
+document.addEventListener('pointerdown', e=>{
+  SDOKUN.p = null;
+  if(!(typeof SIM!=='undefined' && SIM && SIM.running) || (ctx.view!=='masa' && ctx.view!=='proj') || ctx.pend || !e.target.closest || !e.target.closest('#simScene')) return;
+  const q = sensAltinda(e.clientX, e.clientY); if(q) SDOKUN.p = {id:q.id, x:e.clientX, y:e.clientY, n:e.pointerId};
+});
+document.addEventListener('pointerup', e=>{
+  const d = SDOKUN.p; SDOKUN.p = null; if(!d || d.n!==e.pointerId || Math.hypot(e.clientX-d.x, e.clientY-d.y) > 12) return;
+  if(sensPop(d.id)) PINCH.son = Date.now();      // ardından gelen tık ikinci kez işlem yapmasın
+});
 /* projelerin "Ekranda dene" adımında da sensöre dokun → üstünde ayar */
 document.addEventListener('click', e=>{ if(ctx.view!=='proj' || !e.target.closest) return; const el = e.target.closest('#simScene [data-part]'); if(el) sensPop(el.dataset.part); });
 { const _go = EXTRA.simgo; EXTRA.simgo = (...a) => { const r = _go && _go(...a); if(ctx.view==='masa') masaBilgi('▶ Çalışıyor · sensöre dokun'); return r; }; }
