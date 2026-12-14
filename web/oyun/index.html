@@ -3827,6 +3827,49 @@ function ardTik(){ if(!ardMod() || !kartCanli()) return; const d = ARD.deger;
   return ust + h; }; }
 { const _t = tik; tik = function(dt){ _t(dt); try { ardTik(); } catch(e){ console.error(e); } }; }
 </script>
+<script>/* AutoCity — Nuri Dede'nin zincir görevleri + sesler
+   Görevler çiftlikten şehre, şehirden atölyeye uzanır: elle → alet → otomasyon (0 → 1000 yolu). */
+GOREV.push(
+  {m:'Değirmen kur', k:'kur_degirmen', n:1, o:{para:150, cp:15}, s:'Buğdayı una çevirelim evlat. Fırın unla 3 ekmek yapar, pastane pasta!'},
+  {m:'Lojistik Merkezi kur', k:'kur_lojistik', n:1, o:{para:200, cp:15}, s:'Ambar doldu taştı. Lojistik Merkezi ürünü kamyonla dükkânlara dağıtır.'},
+  {m:'Bakkal aç', k:'kur_bakkal', n:1, o:{para:150, cp:12}, s:'Şehirli de yesin! Bakkalın rafına ekmek, süt, yumurta gelir; halk alır, para gelir.'},
+  {m:'Dükkânlarda 20 satış', k:'satis', n:20, o:{para:250, cp:15}, s:'Raflar boş kalmasın. Boş raf halkı üzer, dolu raf kasayı doldurur.'},
+  {m:'Atölye kur', k:'kur_atolye', n:1, o:{para:300, cp:20}, s:'Benim zamanımda her şey elle olurdu. Şimdi atölyede LED, sensör, motor yapılıyor!'},
+  {m:'İlk otomasyonu kur', k:'oto', n:1, o:{para:400, cp:25}, s:'Sensörlü vana kurarsan tarlayı sen sulamazsın, toprak kuruyunca kendi açılır.'},
+  {m:'Arduino modunda kod yaz', k:'kod', n:1, o:{para:300, cp:20}, s:'Atölye kartında Arduino modunu aç. Eksik satırı bul, makine senin kodunla çalışsın!'},
+  {m:'Bir arızayı tamir et', k:'tamir', n:1, o:{para:500, cp:30}, s:'Makine de yorulur evlat. Arıza olunca git, ölç, parçayı tak. Usta böyle olunur.'},
+);
+
+/* görev sayaçları */
+{ const _ok = otoKur; otoKur = function(k){ const once = otoKurulu(k); _ok(k); if(!once && otoKurulu(k)) say('oto'); }; }
+{ const _as = ardSec; ardSec = function(i){ const once = ardCozuldu(ARD_S.k); _as(i); if(!once && ardCozuldu(ARD_S.k)){ say('kod'); ses('tamam'); } }; }
+{ const _at = arizaTamir; arizaTamir = function(){ const once = O.ariza && O.ariza.aktif; _at(); if(once && !O.ariza.aktif){ say('tamir'); ses('tamam'); } }; }
+{ let onceSatis = 0; setInterval(() => { if(!O || !O.binalar) return; const t = O.binalar.reduce((a, b) => a + (b.satis || 0), 0); if(onceSatis && t > onceSatis) say('satis', t - onceSatis); onceSatis = t; }, 2000); }
+
+/* "Nerede yapılır?": yeni görevler doğru yere götürsün */
+{ const _gg = gorevGit; gorevGit = function(i){ const G = GOREV[i]; if(!G) return; const k = G.k, ilk = t => O.binalar.find(b => b.t === t), git = b => { kameraGit(b.gx, b.gy); binaKarti(b); };
+  if(k.startsWith('kur_') && BINA[k.slice(4)] && BINA[k.slice(4)].bolge !== 'ciftlik'){ const B = BINA[k.slice(4)], ip = `<p class="iyi" style="background:#F3EDFF;border-radius:12px;padding:6px 10px">👴 ${G.m}: listeden seç, ${B.bolge === 'merkez' ? 'şehirde' : 'kendi bölgesinde'} yola yakın boş kareye dokun.</p>`; IPUCU = ip; insaListesi(insaBolum(B)); $('#pIc').insertAdjacentHTML('afterbegin', ip); return; }
+  if(k === 'satis'){ const b = O.binalar.find(b => BINA[b.t].dukkan); return b ? git(b) : tost('👴 Önce bir dükkân aç: İnşa → Evler ve şehir.'); }
+  if(k === 'oto' || k === 'kod'){ const b = ilk('atolye') || ilk('kontrol'); return b ? git(b) : tost('👴 Önce Atölye kur: İnşa → Sanayi.'); }
+  if(k === 'tamir') return O.ariza && O.ariza.aktif ? arizaPanel() : tost('✅ Şu an arıza yok. Arıza olunca sol üstte ⚠️ çıkar.');
+  return _gg(i); }; }
+
+/* ---------------- sesler (dosya yok, tarayıcı çalar) ---------------- */
+let SES = null;
+function ses(tip){ if(O && O.sessiz) return; try { if(!SES) SES = new (window.AudioContext || window.webkitAudioContext)(); if(SES.state === 'suspended') SES.resume();
+  const notalar = {para:[880, 1320], tamam:[523, 659, 784, 1046], ariza:[440, 330, 440, 330], insa:[220, 330], tik:[660]}[tip] || [600];
+  notalar.forEach((f, i) => { const o = SES.createOscillator(), g = SES.createGain(), t = SES.currentTime + i * 0.11;
+    o.type = tip === 'ariza' ? 'square' : 'triangle'; o.frequency.value = f; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(tip === 'ariza' ? 0.06 : 0.12, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    o.connect(g).connect(SES.destination); o.start(t); o.stop(t + 0.2); }); } catch(e){} }
+{ const _t = teslim; teslim = function(id){ const n = O.siparis.length; _t(id); if(O.siparis.length < n) ses('para'); }; }
+{ const _h = hepsiniTeslim; hepsiniTeslim = function(){ const n = O.siparis.length; _h(); if(O.siparis.length < n) ses('para'); }; }
+{ const _ab = arizaBaslat; arizaBaslat = function(z){ const once = O.ariza && O.ariza.aktif; _ab(z); if(!once && O.ariza && O.ariza.aktif) ses('ariza'); }; }
+{ const _ie = insaEt; insaEt = function(t, gx, gy){ const n = O.binalar.length; const r = _ie.apply(this, arguments); if(O.binalar.length > n) ses('insa'); return r; }; }
+{ const _gk = gorevKontrol; gorevKontrol = function(){ const g = O.c && O.c.gorev; _gk(); if(O.c && O.c.gorev !== g) ses('tamam'); }; }
+function sesDegis(){ O.sessiz = !O.sessiz; const b = $('#bSes'); if(b) b.textContent = O.sessiz ? '🔇' : '🔊'; if(!O.sessiz) ses('tik'); kaydet(); }
+setTimeout(() => { if($('#bSes')) return; const gece = [...document.querySelectorAll('button')].find(b => b.textContent.includes('🌙') || b.textContent.includes('☀️'));
+  if(!gece) return; const b = gece.cloneNode(false); b.id = 'bSes'; b.removeAttribute('onclick'); b.onclick = sesDegis; b.textContent = O && O.sessiz ? '🔇' : '🔊'; gece.after(b); }, 1200);
+</script>
 <script>/* =========================================================
    AutoCity — CANLI TEST REHBERİ (yalnız yerel sunucuda ya da ?rehber=1 ile açılır)
    ayak izi + adım listesi + atlanan hatırlatma + hata yakalayıcı + not + sıfırla + kendiliğinden yenilenme
