@@ -4031,11 +4031,19 @@ function tamSehir(){
    İlk açılışta oyun bir kez sıfırdan başlar. */
 const UZAK = {acik:location.host === 'autocity.local' || /oyna=1/.test(location.search), url:'https://atolye-bulut.saglamteknikk2.workers.dev', cihaz:'autocitynotlar'};
 if(UZAK.acik){
-  if(!localStorage.getItem('sifirdan1')){ localStorage.setItem('sifirdan1', '1'); localStorage.removeItem(KAYIT); localStorage.removeItem('tamSehir2'); location.reload(); }
+  UZAK.ad = localStorage.getItem('oyuncuAdi') || '';
+  // profil: ilk açılışta ad sorulur; ad girilince oyun sıfırdan başlar (normal oyun, hile yok)
+  if(!UZAK.ad) addEventListener('DOMContentLoaded', () => { const d = document.createElement('div'); d.id = 'profilEkran';
+    d.style.cssText = 'position:fixed;inset:0;z-index:200;background:linear-gradient(135deg,#16273f,#1d6b3d);display:flex;align-items:center;justify-content:center;font-family:inherit';
+    d.innerHTML = `<div style="background:#fff;border-radius:24px;padding:24px;width:min(360px,88vw);text-align:center;box-shadow:0 10px 30px rgba(0,0,0,.3)">
+      <div style="font-size:54px">🏙️</div><h2 style="margin:4px 0 2px">AutoCity</h2><p style="margin:0 0 14px;color:#5d6d7e">Yeni profil: adını yaz, şehrini sıfırdan kur</p>
+      <input id="profilAd" maxlength="24" autocomplete="off" placeholder="Adın" style="width:100%;box-sizing:border-box;font-size:20px;padding:10px 12px;border-radius:14px;border:2px solid #cfd8dc;text-align:center">
+      <button class="go" style="margin-top:12px" onclick="profilKur()">▶ Başla</button></div>`;
+    document.body.appendChild(d); setTimeout(() => { const i = document.getElementById('profilAd'); if(i){ i.focus(); i.onkeydown = e => { if(e.key === 'Enter') profilKur(); }; } }, 200); });
   UZAK.oturum = localStorage.getItem('uzakOturum') || ('o' + Date.now().toString(36)); localStorage.setItem('uzakOturum', UZAK.oturum);
 }
 async function uzakGonder(profil){ const r = await fetch(UZAK.url + '/yedek', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({cihaz:UZAK.cihaz, profil})}); if(!r.ok) throw new Error(r.status); }
-const uzakDurum = () => O ? {lv:lv(), para:Math.floor(O.para), bina:O.binalar.length, gorev:O.c ? O.c.gorev : 0, nufus:sehir().nufus, ekran:innerWidth + 'x' + innerHeight, cihaz:navigator.userAgent.slice(0, 90)} : {};
+const uzakDurum = () => O ? {ad:UZAK.ad, lv:lv(), para:Math.floor(O.para), bina:O.binalar.length, gorev:O.c ? O.c.gorev : 0, nufus:sehir().nufus, ekran:innerWidth + 'x' + innerHeight, cihaz:navigator.userAgent.slice(0, 90)} : {};
 function notKuyruk(){ try { return JSON.parse(localStorage.getItem('notKuyruk') || '[]'); } catch(e){ return []; } }
 async function notYolla(){ const q = notKuyruk(); if(!q.length) return; const kalan = [];
   for(const n of q){ try { await uzakGonder(n); } catch(e){ kalan.push(n); } }
@@ -4057,5 +4065,11 @@ if(UZAK.acik){
     b.style.cssText = 'position:fixed;right:10px;bottom:40px;z-index:20;background:#E87A1E;color:#fff;border:0;border-radius:18px;padding:10px 16px;font-size:18px;font-weight:800;box-shadow:0 4px 0 rgba(0,0,0,.2);cursor:pointer';
     b.onclick = notAc; document.body.appendChild(b); }, 1500);
 }
+
+function profilKur(){ const i = document.getElementById('profilAd'), ad = (i && i.value || '').trim().replace(/\s+/g, ' ');
+  if(ad.length < 2) return tost('Adını yaz (en az 2 harf).');
+  try { if(app) app.ticker.stop(); } catch(e){} O = null; localStorage.removeItem(KAYIT); localStorage.removeItem('tamSehir2');
+  localStorage.setItem('oyuncuAdi', ad); localStorage.setItem('sifirdan1', '1'); localStorage.removeItem('uzakOturum');
+  iz('profil', ad); location.reload(); }
 </script>
 </body></html>
