@@ -2521,11 +2521,11 @@ function ihtiyacYenile(){
     if(b.su != null && b.su < 25) ist[b.id] = '💧'; else if(b.temiz != null && b.temiz < 25) ist[b.id] = '🧹'; else if(b.dur === 'girdi' && B.tarif){ const T = B.tarif[b.tn] || B.tarif[0]; const k = Object.keys(T.g).find(k => (O.ambar[k] || 0) < T.g[k]); ist[b.id] = k ? URUN[k].e + '?' : '❓'; } });
   Object.keys(CANLI.ihtiyac).forEach(id => { if(!ist[id] || CANLI.ihtiyac[id].e !== ist[id]){ CANLI.ihtiyac[id].c.destroy(); delete CANLI.ihtiyac[id]; } });
   Object.entries(ist).forEach(([id, e]) => { if(CANLI.ihtiyac[id]) return; const b = O.binalar.find(x => x.id == id); const [x, y] = iso(b.gx, b.gy);
-    // küçük rozet: tam binanın üstünde, kendi karosunda
+    // küçük rozet: karonun tam ortasında
     const c = new PIXI.Container(); const g = new PIXI.Graphics().circle(0, 0, 30).fill(0xffffff).stroke({width:5, color:0xE0352B});
     const tx_ = new PIXI.Text({text:e.replace('?', ''), style:{fontFamily:EMOJI_FONT, fontSize:32}}); tx_.anchor.set(0.5);
     const un = new PIXI.Graphics().circle(24, -22, 13).fill(0xE0352B); const ut = new PIXI.Text({text:'!', style:{fontFamily:'Arial', fontSize:20, fontWeight:'900', fill:0xffffff}}); ut.anchor.set(0.5); ut.x = 24; ut.y = -22;
-    c.addChild(g, tx_, un, ut); c.x = x; c.y = y - 150; c.zIndex = 9750; nesneK.addChild(c);
+    c.addChild(g, tx_, un, ut); c.x = x; c.y = y - 20; c.zIndex = 9750; nesneK.addChild(c);
     CANLI.ihtiyac[id] = {c, e}; });
   Object.values(CANLI.ihtiyac).forEach((h, i) => { h.c.scale.set(0.8 + Math.sin(Date.now() / 300 + i) * 0.05); });
 }
@@ -3083,7 +3083,7 @@ const isciSayisi = () => Math.min(4, 1 + Math.floor(O.binalar.filter(b => ciftli
 const ciftlikBinaAcik = t => !BINA[t].csev || csev() >= BINA[t].csev;
 BINA.tarla.csev = 1; BINA.kumes.csev = 2; BINA.ahir.csev = 3; BINA.degirmen.csev = 2; BINA.bahce.csev = 5; BINA.yemf.csev = 3; BINA.paketleme.csev = 4;
 function ciftlikKareAcik(gx, gy){ const l = csev();
-  if(l >= 7) return true; if(l >= 5) return gx >= 2 && gy >= 1; if(l >= 3) return gx >= 3 && gy >= 1; return gx >= 3 && gy >= 2; }
+  if(l >= 3) return true; return gx >= 2 && gy >= 1; }
 
 /* ---------------- tarla ---------------- */
 function tarlaAsama(b){ const T = b.tarla; if(!T || T.d === 'bos' || T.d === 'surulu') return 1; if(T.d === 'hazir') return 5; return 2 + Math.min(2, Math.floor(T.il * 3)); }
@@ -3277,8 +3277,8 @@ function ciftlikTik(dt){
   if(SON_DOKUN && Date.now() - SON_DOKUN.t < 400 && C().kuyu){ const hit = O.binalar.find(x => KANAL.bagli.has(x.id) && (() => { const [vx, vy] = vanaYeri(x); const p = dunya.toGlobal({x:vx, y:vy - 16}); return Math.hypot(p.x - SON_DOKUN.x, p.y - SON_DOKUN.y) < 28 * Math.max(1, KAM.z); })());
     if(hit){ INSA = null; panelKapat(); return kapak(hit.id); } }
   const t = C().olay.tilki; if(t){ const k = O.binalar.find(x => x.id === t.id); if(k && Math.hypot(k.gx - gx, k.gy - gy) < 1.5){ C().olay.tilki = null; say('tilki'); cpEkle(3); O.xp += 3; efektYazi(k, '🦊 Kaçtı!'); return; } }
-  if(b && b.tarla && bitti(b)){ INSA = null; return tarlaDokun(b); }
   if(KUYU_SEC){ INSA = null; return kuyuKur(gx, gy); }
+  if(b && b.tarla && bitti(b)){ INSA = null; return tarlaDokun(b); }
   const ky = C().kuyuY; if(C().kuyu && ky && ky[0] === gx && ky[1] === gy){ INSA = null; return kuyuKarti(); }
   if(b && b.t === 'depo'){ INSA = null; return depoKarti(); }
   if(b && b.t === 'ambar'){ INSA = null; return ambarPanel(); }
@@ -3317,7 +3317,7 @@ function kuyuKaz(){ const c = C(); if(csev() < 3) return tost('🔒 Çiftlik sev
   if(!c.kuyu && O.para < 300) return tost('💰 Para yetmiyor.');
   KUYU_SEC = 1; panelKapat(); tost('🕳️ Kuyu için tarlalarına yakın BOŞ bir kareye dokun.'); }
 function kuyuKur(gx, gy){ const c = C();
-  if(bolgeOf(gx, gy) !== 'ciftlik' || !ciftlikKareAcik(gx, gy) || O.binalar.some(b => b.gx === gx && b.gy === gy)) return tost('Buraya olmaz: çiftlikte boş bir kare seç.');
+  if(bolgeOf(gx, gy) !== 'ciftlik' || !ciftlikKareAcik(gx, gy) || O.binalar.some(b => b.gx === gx && b.gy === gy)){ KUYU_SEC = 0; return tost('Buraya olmaz, kuyu kazma iptal. Depo → Kuyu kaz ile tekrar dene.'); }
   if(!c.kuyu){ O.para -= 300; say('kuyu'); } c.kuyu = 1; c.kuyuY = [gx, gy]; KUYU_SEC = 0;
   const A = kanalAg(); tost(`🕳️ Kuyu kuruldu. Kanal bağlanan: ${A.bagli.size} · bağlanamayan: ${O.binalar.filter(suIster).length - A.bagli.size}. Vanayı tarla/ahır kartından aç.`);
   kaydet(); ciz(); arayuz(); }
@@ -3340,12 +3340,15 @@ let KANAL = {bagli:new Set(), yol:{}, zincir:{}}, BORU = [];
 /* vana: her çevirişte ~3 sn su akar (+%45). Fazla çevirirsen taşar, para gider. */
 const vanaYeri = b => iso(b.gx, b.gy - 0.42);   // binanın önündeki beyaz bordür
 function kapak(id){ const b = O.binalar.find(x => x.id === id); if(!KANAL.bagli.has(id)) return tost('Bu yere boru bağlı değil.');
-  if((b.akis || 0) >= 9) return tost('Vana zaten 3 tur açık, su akıyor.');
-  b.akis = (b.akis || 0) + 3; say('kapak'); panelYenile(); kaydet(); }
+  if(b.akis > 0){ b.akis = 0; tost('🚰 Vana kapandı.'); panelYenile(); kaydet(); return; }
+  b.akis = 3; say('kapak'); panelYenile(); kaydet(); }
+function vanaEk(id){ const b = O.binalar.find(x => x.id === id); if(!b || !KANAL.bagli.has(id)) return; if((b.akis || 0) >= 9) return tost('Vana zaten 3 tur açık.'); b.akis = (b.akis || 0) + 3; say('kapak'); panelYenile(); kaydet(); }
+function vanaKapa(id){ const b = O.binalar.find(x => x.id === id); if(!b) return; b.akis = 0; tost('🚰 Vana kapandı.'); panelYenile(); kaydet(); }
 function vanaHTML(b){ if(!C().kuyu || !C().kuyuY) return '';
   if(!KANAL.bagli.has(b.id)) return `<p class="kotu">🚱 Bu ${b.tarla ? 'tarlaya' : 'binaya'} boru bağlanmıyor (araya bina girmiş ya da kuyu uzak). Elle su taşımalısın ya da kuyuyu yakına taşı.</p>`;
-  return `<button class="go" style="background:#2E86DE;box-shadow:none" onclick="kapak(${b.id})">🚰 Vanayı çevir: +1 tur su ${b.akis > 0 ? `(akıyor: ${Math.ceil(b.akis / 3)} tur)` : ''}</button>
-    <p class="bilgi" style="font-size:13px">1 tur ≈ %45 su. Fazla çevirirsen taşar, para gider.</p>`; }
+  return `<button class="go" style="background:#2E86DE;box-shadow:none" onclick="vanaEk(${b.id})">🚰 Vanayı aç: +1 tur su ${b.akis > 0 ? `(akıyor: ${Math.ceil(b.akis / 3)} tur)` : ''}</button>
+    ${b.akis > 0 ? `<button class="go" style="background:#E0352B;box-shadow:none" onclick="vanaKapa(${b.id})">⛔ Vanayı kapat</button>` : ''}
+    <p class="bilgi" style="font-size:13px">1 tur ≈ %45 su. Haritadaki vanaya dokun: açıksa kapanır, kapalıysa açılır.</p>`; }
 function suKanal(b, dt){ if(!(b.akis > 0) || !KANAL.bagli.has(b.id)) return false;
   const a = Math.min(dt, b.akis); b.akis -= a; b.vAci = (b.vAci || 0) + a * 6;
   let dolu; if(b.tarla){ const T = b.tarla; dolu = T.nem + 15 * a > 100.5; T.nem = Math.min(100, T.nem + 15 * a); if(dolu) T.fazla = Math.max(9, (T.fazla || 0) + a); }
@@ -3378,7 +3381,7 @@ function seviyeAtladi(l){ if(!app) return; ciz();
   panel(`🌾 Yeşil Vadi · Seviye ${l}`, `<p class="buyuk">👴 "Aferin evlat!"</p><p>Açılanlar: <b>${CSEV_ACAR[l] || ''}</b></p>`); }
 function gorevKontrol(){ const c = C(), G = GOREV[c.gorev]; if(!G) return;
   const v = G.k === 'csev' ? csev() : (c.say[G.k] || 0);
-  if(v >= G.n){ O.para += G.o.para; c.gorev++; if(G.o.cp) cpEkle(G.o.cp); O.xp += 5; if(app) tost(`👴 Görev tamam: ${G.m} · +${G.o.para} 💰`); gorevCiz(); } }
+  if(v >= G.n){ O.para += G.o.para; c.gorev++; if(G.o.cp) cpEkle(G.o.cp); O.xp += 5; if(app) tost(`👴 Görev tamam: ${G.m} · +${G.o.para} 💰`); gorevCiz(); gorevKontrol(); } }
 function gorevCiz(){ const el = $('#gorev'); if(!el) return; const c = C(), G = GOREV[c.gorev];
   if(!G){ el.style.display = 'none'; return; }
   const v = G.k === 'csev' ? csev() : Math.min(G.n, c.say[G.k] || 0);
@@ -3703,12 +3706,12 @@ function arizaBaslat(zorla){ if(!O.ariza) O.ariza = {oyunSn:0, sonraki:ARIZA_ILK
   const kur = Object.keys(O.oto || {}); if(!kur.length) return zorla && tost('Önce bir otomasyon kur (Atölye kartı).');
   const k = kur[Math.floor(Math.random() * kur.length)], b = arizaHedef(k); if(!b) return;
   O.ariza.aktif = {k, bid:b.id, parca:OTO[k].bozulan, teshis:0, kargo:0}; O.ariza.sonraki = O.ariza.oyunSn + ARIZA_MIN + Math.random() * ARIZA_ARALIK;
-  tost(`⚠️ Arıza! ${OTO[k].e} ${OTO[k].ad} durdu. Sol üstteki ⚠️ uyarıya dokun.`); if(typeof iz === 'function') iz('arıza', k); arizaCip(); kaydet(); }
+  tost(`⚠️ Arıza! ${OTO[k].e} ${OTO[k].ad} durdu. Kırmızı ⚠️ uyarıya dokun, kendisi tamir eder.`); if(typeof iz === 'function') iz('arıza', k); arizaCip(); kaydet(); }
 function arizaTik(dt){ if(!O.ariza) O.ariza = {oyunSn:0, sonraki:ARIZA_ILK, aktif:null};
   if(dt >= 2) return;                       // oyun kapalıyken (telafi 5 sn adımla gelir) (geri sayım telafisi) arıza sayılmaz, birikmez
   O.ariza.oyunSn += dt;
   if(!O.ariza.aktif && O.ariza.oyunSn >= O.ariza.sonraki && Object.keys(O.oto || {}).length) arizaBaslat(); }
-function arizaCip(){ let c = $('#arizaCip'); if(!c){ c = document.createElement('div'); c.id = 'arizaCip'; c.onclick = () => arizaPanel(); document.body.appendChild(c); }
+function arizaCip(){ let c = $('#arizaCip'); if(!c){ c = document.createElement('div'); c.id = 'arizaCip'; c.onclick = () => arizaCoz(); document.body.appendChild(c); }
   const a = O.ariza && O.ariza.aktif; c.style.display = a ? 'flex' : 'none'; if(a) c.innerHTML = `⚠️ <b>${OTO[a.k].ad}</b> arızalı`; }
 function arizaGit(){ const a = O.ariza && O.ariza.aktif; if(!a) return; const b = O.binalar.find(x => x.id === a.bid); if(!b) return;
   const [x, y] = iso(b.gx, b.gy); KAM.z = Math.max(KAM.z, 0.7); KAM.x = innerWidth / 2 - x * KAM.z; KAM.y = innerHeight / 2 - y * KAM.z; kameraUygula(); }
@@ -3725,7 +3728,10 @@ function arizaPanel(){ const a = O.ariza && O.ariza.aktif; if(!a) return tost('�
       else h += `<button class="go" style="background:#E87A1E;box-shadow:none" onclick="arizaSiparis()">🛒 Sipariş ver: 💰 ${fiyat} (kargo ~20 sn)</button><p class="bilgi" style="font-size:13px">Ya da Atölye'de kendin yap: ${P.e} tarifi Atölye kartında.</p>`; }
     $('#pIc').innerHTML = h; };
   panel('⚠️ Arıza', '', f); f(); }
-function arizaTeshis(){ const a = O.ariza.aktif; if(!a || a.teshis) return; a.teshis = 1; panelYenile(); setTimeout(() => { if(O.ariza.aktif === a){ a.teshis = 2; panelYenile(); kaydet(); } }, 2000); }
+function arizaTeshis(){ const a = O.ariza.aktif; if(!a || a.teshis) return; a.teshis = 1; panelYenile(); setTimeout(() => { if(O.ariza.aktif === a){ a.teshis = 2; panelYenile(); kaydet(); if(a.oto) arizaDevam(); } }, 2000); }
+/* ⚠️ uyarıya tek dokunuş: teşhis → parça (stok yoksa sipariş) → tamir kendiliğinden */
+function arizaCoz(){ const a = O.ariza && O.ariza.aktif; if(!a) return tost('✅ Şu an arıza yok.'); a.oto = 1; arizaPanel(); if(!a.teshis) arizaTeshis(); else if(a.teshis === 2) arizaDevam(); }
+function arizaDevam(){ const a = O.ariza.aktif; if(!a) return; if(O.ambar[a.parca] > 0) return arizaTamir(); if(!a.kargo){ const f = URUN[a.parca].d * 2; if(O.para < f){ a.oto = 0; return tost('💰 Parça için para yetmiyor: ' + f); } arizaSiparis(); } }
 function arizaSiparis(){ const a = O.ariza.aktif; if(!a || a.kargo) return; const fiyat = URUN[a.parca].d * 2; if(O.para < fiyat) return tost('💰 Para yetmiyor.');
   O.para -= fiyat; a.kargo = 20; tost(`🛒 ${URUN[a.parca].e} sipariş edildi, kargo yolda.`); arayuz(); panelYenile();
   const b = O.binalar.find(x => x.id === a.bid); if(b && app && typeof AG !== 'undefined'){ // kargo kamyonu şehir girişinden gelir
@@ -3734,10 +3740,10 @@ function arizaSiparis(){ const a = O.ariza.aktif; if(!a || a.kargo) return; cons
 function arizaTamir(){ const a = O.ariza.aktif; if(!a) return; if(!(O.ambar[a.parca] > 0)) return; dus({[a.parca]:1});
   O.ariza.aktif = null; O.ariza.tamir = (O.ariza.tamir || 0) + 1; O.xp += 20; O.para += 50;
   tost(`🔧 Tamir edildi! ${OTO[a.k].e} ${OTO[a.k].ad} yeniden çalışıyor. +50 💰 +20 ⭐`); if(typeof iz === 'function') iz('tamir', a.k); arizaCip(); kaydet(); arayuz(); panelYenile(); }
-function kargoTik(dt){ const a = O.ariza && O.ariza.aktif; if(!a || !a.kargo) return; a.kargo -= dt; if(a.kargo <= 0){ a.kargo = 0; O.ambar[a.parca] = (O.ambar[a.parca] || 0) + 1; tost(`📦 Kargo geldi: ${URUN[a.parca].e} ${URUN[a.parca].ad}. Şimdi tamir et!`); panelYenile(); } }
+function kargoTik(dt){ const a = O.ariza && O.ariza.aktif; if(!a || !a.kargo) return; a.kargo -= dt; if(a.kargo <= 0){ a.kargo = 0; O.ambar[a.parca] = (O.ambar[a.parca] || 0) + 1; tost(`📦 Kargo geldi: ${URUN[a.parca].e} ${URUN[a.parca].ad}. Şimdi tamir et!`); panelYenile(); if(a.oto) arizaTamir(); } }
 
 /* kartlar: Atölye ve Kontrol Merkezi otomasyon listesini gösterir; arızalı binaya dokununca arıza paneli */
-{ const _bk = binaKarti; binaKarti = function(b){ const a = O.ariza && O.ariza.aktif; if(a && a.bid === b.id) return arizaPanel();
+{ const _bk = binaKarti; binaKarti = function(b){ const a = O.ariza && O.ariza.aktif; if(a && a.bid === b.id) return arizaCoz();
   _bk(b); if(b.t !== 'atolye' && b.t !== 'kontrol') return; const f0 = PANEL;
   const f = () => { f0(); $('#pIc').insertAdjacentHTML('beforeend', (b.t === 'kontrol' ? `<p class="bilgi">🏢 Arıza: ${O.ariza && O.ariza.aktif ? '⚠️ 1 aktif' : '✅ yok'} · tamir edilen: ${(O.ariza && O.ariza.tamir) || 0}</p>` : '') + '<div id="otoBas"></div>' + otoListe());
     $('#pIc').insertAdjacentHTML('afterbegin', `<button class="go" style="box-shadow:none;padding:6px;margin-bottom:8px;background:#1F6FB2" onclick="document.getElementById('otoBas').scrollIntoView({behavior:'smooth'})">⚙️ Otomasyonlar ${typeof ardMod === 'function' && ardMod() ? '· 🔌 Arduino modu' : 've Arduino modu'} ↓</button>`); };
@@ -3848,6 +3854,11 @@ GOREV.push(
   {m:'Arduino modunda kod yaz', k:'kod', n:1, o:{para:300, cp:20}, s:'Atölye kartında Arduino modunu aç. Eksik satırı bul, makine senin kodunla çalışsın!'},
   {m:'Bir arızayı tamir et', k:'tamir', n:1, o:{para:500, cp:30}, s:'Makine de yorulur evlat. Arıza olunca git, ölç, parçayı tak. Usta böyle olunur.'},
 );
+
+/* Değirmen Sv 2'de açılıyor: görevi de oraya (El arabasından sonra) al. Eski kayıtların sırası kaymasın. */
+{ const i = GOREV.findIndex(g => g.k === 'kur_degirmen'); const [d] = GOREV.splice(i, 1); GOREV.splice(4, 0, d); }
+{ const _gc = gorevCiz; gorevCiz = function(){ const c = C(); if(c.gv !== 2){ if(c.gorev >= 4 && c.gorev <= 12) c.gorev++; c.gv = 2; } return _gc(); }; }
+{ const _gk = gorevKontrol; gorevKontrol = function(){ const c = C(); if(c.gv !== 2){ if(c.gorev >= 4 && c.gorev <= 12) c.gorev++; c.gv = 2; } return _gk(); }; }
 
 /* görev sayaçları */
 { const _ok = otoKur; otoKur = function(k){ const once = otoKurulu(k); _ok(k); if(!once && otoKurulu(k)) say('oto'); }; }
