@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr"><head><script>window.SURUM='202612241638'</script><meta charset="utf-8">
+<html lang="tr"><head><script>window.SURUM='202612241731'</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>AutoCity</title>
 <style>
@@ -4496,7 +4496,7 @@ function kanatDondur(zaman){ let aday = 0, don = 0, neden = ''; O.binalar.forEac
   if(!OG[k + '~k1'] || !OG[k + '~k2']){ neden = 'kare yok ' + k; return; }
   const hiz = b.t === 'ruzgar' ? 9 : 5, f = Math.floor(zaman * hiz + b.id) % 3; R.s.texture = TX[f ? k + '~k' + f : k]; R.asama = 5; R.gece = GECE; don++;
   } catch(e){ if(!KANAT_HATA++ && typeof iz === 'function') iz('HATA', 'kanat ' + b.t + ': ' + e.message); } });
-  if(!kanatDondur.r && zaman > 20){ kanatDondur.r = 1; if(typeof iz === 'function') iz('kanat', aday + ' aday, ' + don + ' dönüyor ' + neden); } }
+  window.KANAT_DURUM = aday + '/' + don + ' ' + neden; if(!kanatDondur.r && zaman > 20){ kanatDondur.r = 1; if(typeof iz === 'function') iz('kanat', aday + ' aday, ' + don + ' dönüyor ' + neden); } }
 { const _g2 = gorselGuncelle; gorselGuncelle = function(t){ _g2(t); try { kanatDondur(t); } catch(e){} }; }
 </script>
 <script>/* AutoCity — sahip notları 24 Ara öğle:
@@ -4790,7 +4790,9 @@ if(UZAK.acik){
 async function uzakGonder(profil){ const r = await fetch(UZAK.url + '/yedek', {method:'POST', headers:{'content-type':'application/json'}, body:JSON.stringify({cihaz:UZAK.cihaz, profil})}); if(!r.ok) throw new Error(r.status); }
 const uzakDurum = () => { if(!O) return {}; const S = sehir();
   return {ad:UZAK.ad, lv:lv(), para:Math.floor(O.para), bina:O.binalar.length, gorev:O.c ? O.c.gorev : 0, gorevAd:O.c && GOREV[O.c.gorev] ? GOREV[O.c.gorev].m : '', nufus:S.nufus,
-    aclik:!!O.aclik, mutlu:S.mutlu, ambar:ambarToplam() + '/' + O.kap, guc:S.gucArz + '/' + S.gucTalep, isci:S.calisan + '/' + S.isci, csev:typeof csev === 'function' ? csev() : 0, surum:window.SURUM || '',
+    aclik:!!O.aclik, mutlu:S.mutlu, ambar:ambarToplam() + '/' + O.kap, guc:S.gucArz + '/' + S.gucTalep, isci:S.calisan + '/' + S.isci, csev:typeof csev === 'function' ? csev() : 0, surum:window.SURUM || '', teshis:(() => { try { const c = O.c || {}, top = D => Object.entries(D || {}).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => k + n).join(' ');
+      const yem = YEMEK.reduce((a, k) => a + (O.ambar[k] || 0), 0), d = depoB(), A = ambarB(), ky = c.kam ? c.kam.map(m => m.faz).join(',') : '';
+      return {yemekAmbar:yem, ambarTop:top(O.ambar), depo:top(c.depo) + ' | silo ' + top(c.silo), kamyon:ky, kamRota:d && A ? (kamRota([0, 0], A, d, [0, 0]) ? 'yol' : 'duz') : 'yok', kanat:window.KANAT_DURUM || '', bekleyenTarla:O.binalar.filter(b => b.tarla && Object.keys(b.hazir || {}).length).length, isliTarla:O.binalar.filter(b => b.tarla && b.tarla.is).length, cifci:(c.isci || []).map(w => w.faz).join(',')}; } catch(e){ return String(e).slice(0, 80); } })(),
     siparis:O.siparis.length, ariza:!!(O.ariza && O.ariza.aktif), ekran:innerWidth + 'x' + innerHeight, cihaz:navigator.userAgent.slice(0, 90)}; };
 /* oyun izleme: her dakika şehrin kısa durumu iz olarak düşer; analiz (uzak-analiz.py) sıkışılan yerleri çıkarır */
 setInterval(() => { try { if(!O || !UZAK.acik) return; const d = uzakDurum(); iz('durum', `💰${d.para} Lv${d.lv} G${d.gorev} ${d.aclik ? 'AÇ ' : ''}😊${d.mutlu} 📦${d.ambar} ⚡${d.guc} 👷${d.isci} 📋${d.siparis}${d.ariza ? ' ⚠️' : ''}`); } catch(e){} }, 60000);
