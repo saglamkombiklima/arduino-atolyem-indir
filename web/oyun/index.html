@@ -4196,6 +4196,34 @@ function ormanKes(id){ const b = O.binalar.find(x => x.id === id); if(!b || !b.o
 GOREV.push({m:'Orman kur, kavak dik', k:'dik_kavak', n:1, o:{para:200, cp:10}, s:'Sanayi kereste ister evlat! Demir Tepe\'de orman alanı kur, kavak dik. Kavak çabuk büyür.'},
            {m:'20 odun kes', k:'kes_odun', n:20, o:{para:300, cp:15}, s:'Kestiğin yere yeniden dik, orman bitmesin. Odunu kereste atölyesine ver.'});
 </script>
+<script>/* AutoCity — ekip raporu düzeltmeleri (24 Ara, oyun tasarımcısı + oyuncu analisti ajanları)
+   1) Çiftlik binaları (ahır, kümes, değirmen, fırın…) girdiyi şehir ambarında bulamazsa çiftlik silosundan ve deposundan alır:
+      eskiden biçilen buğday siloda kalıyor, inek aç bekliyordu ("5 süt topla" tuzağı).
+   2) Çok tarifli bina girdisi yoksa beklemez, girdisi olan tarife geçer (ahır buğday yoksa mısır yer).
+   3) Ambar doluyken otomatik kamyon boşuna gidip gelmez; "Ambar dolu" uyarısı verir.
+   4) Ambarda ürüne dokununca fazlası satılabilir (ambar dolu + aç şehir kilidini açmak için). */
+const ciftlikBina = t => BINA[t] && (BINA[t].bolge === 'ciftlik' || (BOLGE_EK.ciftlik || []).includes(t));
+function girdiVar(g, ciftlikten){ const c = O.c || {}; return Object.entries(g).every(([k, n]) => (O.ambar[k] || 0) + (ciftlikten ? ((c.silo || {})[k] || 0) + ((c.depo || {})[k] || 0) : 0) >= n); }
+function girdiHazirla(){ const c = O.c; O.binalar.forEach(b => { const B = BINA[b.t]; if(!B.tarif || !bitti(b) || b.il != null) return;
+  const cf = !!c && ciftlikBina(b.t); let T = B.tarif[b.tn] || B.tarif[0];
+  if(!girdiVar(T.g, cf)){ const n = B.tarif.findIndex(t => girdiVar(t.g, cf)); if(n < 0) return; b.tn = n; T = B.tarif[n]; }
+  if(!cf) return;
+  Object.entries(T.g).forEach(([k, n]) => { let eks = n - (O.ambar[k] || 0); [c.silo || {}, c.depo || {}].forEach(D => { if(eks <= 0) return; const al = Math.min(eks, D[k] || 0);
+    if(al > 0){ D[k] -= al; if(!D[k]) delete D[k]; O.ambar[k] = (O.ambar[k] || 0) + al; eks -= al; } }); }); }); }
+{ const _t = tik; tik = function(dt){ try { girdiHazirla(); } catch(e){} return _t.apply(this, arguments); }; }
+const ambarDolu = () => ambarToplam() >= O.kap - (typeof KAM_YUK !== 'undefined' ? KAM_YUK : 10);
+let DOLU_UYARI = 0;
+{ const _kc = kamyonCagir; kamyonCagir = function(el){ if(ambarDolu()){ if(el) tost('📦 Ambar dolu: kamyon boşaltamaz. Ambarda fazlayı sat ya da ambarı büyüt.');
+    else if(Date.now() - DOLU_UYARI > 60000){ DOLU_UYARI = Date.now(); if(app) tost('📦 Ambar dolu! Ambara dokun, fazlayı sat.'); } return; } return _kc.apply(this, arguments); }; }
+// otomatik kamyon kamyonCagir(false) ile çıkar: ambar doluysa yukarıdaki kapı onu durdurur
+function ambarSat(k){ const n = Math.floor((O.ambar[k] || 0) / 2); if(n < 1) return; const U = URUN[k], f = Math.max(1, Math.round((U.d || 5) * 0.6));
+  dus({[k]:n}); O.para += n * f; iz('ambar sat', k + ' ' + n); tost(`💰 ${n} ${U.e} satıldı: +${n * f}`); kaydet(); arayuz(); panelYenile(); }
+{ const _ap = ambarPanel; ambarPanel = function(){ _ap(); const ek = () => { const ic = $('#pIc'); if(!ic || ic.querySelector('.satIp')) return;
+    ic.querySelectorAll('.izg .kutu').forEach((d, i) => { const k = Object.keys(URUN).filter(k => O.ambar[k])[i]; if(!k) return; d.style.cursor = 'pointer';
+      d.onclick = () => { if(confirm(`${URUN[k].ad}: yarısı (${Math.floor(O.ambar[k] / 2)}) satılsın mı?`)) ambarSat(k); }; });
+    ic.insertAdjacentHTML('afterbegin', '<p class="satIp" style="font-size:12px;color:#456;margin:0 0 6px">Ürüne dokun: yarısını sat (dükkân fiyatının %60\'ı).</p>'); };
+  ek(); const y = PANEL; if(y) PANEL = () => { y(); ek(); }; }; }
+</script>
 <script>/* =========================================================
    AutoCity — CANLI TEST REHBERİ (yalnız yerel sunucuda ya da ?rehber=1 ile açılır)
    ayak izi + adım listesi + atlanan hatırlatma + hata yakalayıcı + not + sıfırla + kendiliğinden yenilenme
