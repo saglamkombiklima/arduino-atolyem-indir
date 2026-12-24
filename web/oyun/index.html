@@ -2920,6 +2920,10 @@ function dokunmaKur(){
     KAM.x = e.clientX - (e.clientX - KAM.x) * z / z0; KAM.y = e.clientY - (e.clientY - KAM.y) * z / z0; KAM.z = z; kameraUygula(); }, {passive:false});
 }
 let INSA = null;   // seçili bina türü (inşa modu)
+/* telefonda hayalet dokunuş: karoya dokununca açılan pencere parmağın altına gelirse aynı dokunuş pencerenin ilk düğmesine basıyordu
+   (24 Ara: boş karoya dokununca kendiliğinden kümes kuruldu). Pencere ve halka açıldıktan sonraki ilk 450 ms tıklamalar yok sayılır. */
+let ACILIS_T = 0;
+document.addEventListener('click', e => { if(Date.now() - ACILIS_T < 450 && e.target.closest && e.target.closest('#panel, #halka')){ e.stopPropagation(); e.preventDefault(); } }, true);
 function kareDokun(gx, gy){
   if(gx < 0 || gy < 0 || gx >= HARITA.n || gy >= HARITA.n){ panelKapat(); return; }
   if(TASI){ return tasiBitir(gx, gy); }
@@ -2955,7 +2959,7 @@ function arayuz(){
 let PANEL = null, SON_DOKUN = null;
 // panel: haritada bir yere dokunulduysa o noktanın YANINDA açılır; düğmelerden açılınca sağ üstte
 let IPUCU = null;   // görev 'Göster' ipucu: pencere yenilense de üstte kalır
-function panel(baslik, html, yenile){ const ip = IPUCU; IPUCU = null; PANEL = yenile ? (ip ? () => { yenile(); $('#pIc').insertAdjacentHTML('afterbegin', ip); } : yenile) : null; $('#pBas').innerHTML = baslik; $('#pIc').innerHTML = html; const P = $('#panel'); P.classList.add('on');
+function panel(baslik, html, yenile){ const ip = IPUCU; IPUCU = null; PANEL = yenile ? (ip ? () => { yenile(); $('#pIc').insertAdjacentHTML('afterbegin', ip); } : yenile) : null; $('#pBas').innerHTML = baslik; $('#pIc').innerHTML = html; const P = $('#panel'); if(!P.classList.contains('on')) ACILIS_T = Date.now(); P.classList.add('on');
   const d = SON_DOKUN && Date.now() - SON_DOKUN.t < 400 ? SON_DOKUN : null, W = Math.min(380, innerWidth * 0.94);
   if(d){ const sag = d.x + 40 + W < innerWidth - 8; P.style.left = (sag ? d.x + 40 : Math.max(8, d.x - 40 - W)) + 'px'; P.style.right = 'auto';
     P.style.top = Math.max(60, Math.min(innerHeight - 340, d.y - 140)) + 'px'; }
@@ -3146,7 +3150,7 @@ function tarlaTik(b, dt, H){
   if(T.fazla > 8 && !T.uyar){ T.uyar = 1; efektYazi(b, '💦 Çok sulandı! Vanayı çevirme'); } if(!T.fazla) T.uyar = 0;
   if(T.d !== 'ekili' || T.karga) return;
   if(T.nem <= 0) return;
-  const E = EKIN[T.ekin]; let hiz = (T.nem < 30 ? 0.5 : 1) * (H.tip === 'yagmur' ? 1.5 : 1) * (T.fazla > 8 ? 0.4 : 1);
+  const E = ekinAl(T); let hiz = (T.nem < 30 ? 0.5 : 1) * (H.tip === 'yagmur' ? 1.5 : 1) * (T.fazla > 8 ? 0.4 : 1);
   T.il = Math.min(1, T.il + dt / E.s * hiz);
   if(T.il >= 1){ T.d = 'hazir'; }
 }
@@ -3170,7 +3174,7 @@ function isBitir(b){ const T = b.tarla, I = T.is; T.is = null; if(!I) return;
     const c = C(); if(!c.ekinler.includes(I.ekin)) c.ekinler.push(I.ekin); say('ek_' + I.ekin); efektYazi(b, '🌱 ' + URUN[I.ekin].e); }
   panelYenile(); kaydet(); arayuz(); }
 function bic(b){
-  const T = b.tarla, E = EKIN[T.ekin], top = Object.values(b.hazir).reduce((a, c) => a + c, 0);
+  const T = b.tarla, E = ekinAl(T), top = Object.values(b.hazir).reduce((a, c) => a + c, 0);
   if(top >= 10) return tost('Tarlada ürün birikti: çiftçiler taşısın ya da depoyu boşalt.');
   const n = Math.max(1, Math.round(E.c * T.verim * (T.gubre ? 2 : 1)));
   b.hazir[T.ekin] = (b.hazir[T.ekin] || 0) + n; efektYazi(b, `+${n} ${URUN[T.ekin].e}`);
@@ -3188,7 +3192,7 @@ function ek(id, ekin){
 function sula(id){ const b = O.binalar.find(x => x.id === id); isIste(b, 'sula'); }
 function tarlaKarti(b){
   const T = b.tarla, f = () => {
-    const E = EKIN[T.ekin], nemR = T.nem < 30 ? '#E0352B' : T.nem < 60 ? '#F2B705' : '#2E86DE';
+    const E = ekinAl(T), nemR = T.nem < 30 ? '#E0352B' : T.nem < 60 ? '#F2B705' : '#2E86DE';
     let ic = `<p class="bilgi">Verim: <b>%${Math.round(T.verim * 100)}</b> ${T.verim < 1 ? '(aynı ekini üst üste ekme, değiştir!)' : ''} ${T.gubre ? '· 🌱 gübreli: 2 kat' : ''}</p>
       <p>💧 Nem <span class="bar" style="display:inline-block;width:180px;height:14px;background:#e3e9ee;border-radius:8px;vertical-align:middle;overflow:hidden"><i style="display:block;height:100%;width:${T.nem}%;background:${nemR}"></i></span> %${Math.round(T.nem)} </p>${vanaHTML(b)}${T.fazla > 8 ? '<p class="kotu">💦 Çok sulandı: kökler boğuluyor, büyüme yavaş, su taşıyor (para gidiyor). Vanayı fazla çevirme!</p>' : ''}`;
     if(T.d === 'ekili') ic += `<p><b>${URUN[T.ekin].e} ${URUN[T.ekin].ad} büyüyor: %${Math.round(T.il * 100)}</b> ${T.nem <= 0 ? '<span class="kotu">⛔ Kurudu, büyümüyor!</span>' : T.nem < 30 ? '<span class="kotu">yavaş: su ister</span>' : ''} ${T.karga ? '<span class="kotu">🐦 karga var!</span>' : ''}</p>
@@ -3503,11 +3507,11 @@ function ciftlikCiz(dt, t){
   O.binalar.forEach(b => { const T = b.tarla; if(!T || !bitti(b)) return; let R = CG.rozet[b.id];
     if(!R){ R = new PIXI.Text({text:'', style:{fontFamily:EMOJI_FONT, fontSize:40}}); R.anchor.set(0.5); nesneK.addChild(R); CG.rozet[b.id] = R; }
     const [x, y] = iso(b.gx, b.gy); R.x = x; R.y = y - 70; R.zIndex = 9700;
-    if(!R.orak){ R.orak = orakCiz(); nesneK.addChild(R.orak); } R.orak.x = x; R.orak.y = y - 80; R.orak.zIndex = 9701; R.orak.visible = T.d === 'hazir' && !T.is; R.visible = !R.orak.visible;
+    if(!R.orak){ R.orak = orakCiz(); nesneK.addChild(R.orak); } R.orak.x = x; R.orak.y = y - 58; R.orak.zIndex = 9701; R.orak.visible = T.d === 'hazir' && !T.is; R.visible = !R.orak.visible;
     if(R.orak.visible) R.orak.rotation = Math.sin(t * 5) * 0.25;
     R.text = T.is ? '👨‍🌾' : T.fazla > 8 ? '💦' : T.d === 'bos' ? '🟫' : T.d === 'surulu' ? '🌱?' : T.d === 'hazir' ? '' : (T.nem <= 0 ? '🥀' : T.nem < 30 ? '💧' : URUN[T.ekin].e);
     R.scale.set(T.d === 'hazir' || T.nem < 30 ? 1 + Math.sin(t * 6) * 0.12 : 0.8);
-    const spr = SPR[b.id]; if(spr) spr.s.tint = T.d === 'ekili' || T.d === 'hazir' ? EKIN[T.ekin].tint : 0xffffff;
+    const spr = SPR[b.id]; if(spr) spr.s.tint = T.d === 'ekili' || T.d === 'hazir' ? ekinAl(T).tint : 0xffffff;
     let K = CG.karga[b.id];
     if(T.karga && !K){ K = new PIXI.Container(); for(let j = 0; j < 3; j++){ const g = new PIXI.Graphics().ellipse(0, 0, 16, 10).fill({color:0x1b1b1b}).circle(13, -7, 7).fill({color:0x1b1b1b}).poly([19, -8, 29, -5, 19, -3]).fill({color:0xF2B705}); g.x = (j - 1) * 50; g.y = (j % 2) * 20; K.addChild(g); }
       K.x = x; K.y = y - 40; K.zIndex = 9600; nesneK.addChild(K); CG.karga[b.id] = K; }
@@ -3533,11 +3537,13 @@ function havaCiz(dt){
   const cs = $('#uCs'); if(cs){ const l = csev(), x0 = CSEV[l - 1], x1 = CSEV[l] || x0 + 200; cs.innerHTML = `🌾 ${l} <span class="bar"><i style="width:${Math.min(100, (C().cp - x0) / (x1 - x0) * 100)}%;background:#2E9E5B"></i></span>`; }
   gorevCiz(); }; }
 
+/* tarlada artık olmayan ürün (eski elma/üzüm tarlası) kalırsa buğday sayılır: oyun çökmesin (24 Ara telefon hatası) */
+function ekinAl(T){ if(!EKIN[T.ekin]){ T.ekin = 'bugday'; if(T.son && !EKIN[T.son]) T.son = ''; } return EKIN[T.ekin]; }
 function orakCiz(){ const g = new PIXI.Container(), b = dusunceBalonu(0xF2B705); const o = new PIXI.Graphics();
   o.moveTo(-6, 26).lineTo(14, -2).stroke({color:0x8B5A2B, width:9, cap:'round'});                              // sap
   o.arc(-2, -6, 24, Math.PI * 1.05, Math.PI * 1.95).stroke({color:0xB0BEC5, width:9, cap:'round'});            // bıçak
   o.arc(-2, -6, 24, Math.PI * 1.1, Math.PI * 1.5).stroke({color:0xECEFF1, width:3, cap:'round'});
-  o.y = -4; g.addChild(b, o); g.scale.set(1.1); return g; }
+  o.y = -4; g.addChild(b, o); g.scale.set(0.62); return g; }
 { const _gp = gorevPanel; gorevPanel = function(){ _gp(); const G = GOREV[C().gorev]; if(G && G.k === 'tasima2'){ $('#pIc').insertAdjacentHTML('beforeend', `<h4>Nasıl alınır?</h4><div class="gerler">${gerList(TASIMA[2])}</div><p class="bilgi">Çelik sanayiden gelir: önce ⛏️ Taş Ocağı demir çıkarır, 🏭 Dökümhane demiri çeliğe çevirir, kamyon ambara getirir.</p>`); } }; }
 { const _ie = insaEt; insaEt = function(t, gx, gy){ const c = O.c; if(c && c.kuyuY && c.kuyuY[0] === gx && c.kuyuY[1] === gy) return tost('🕳️ Burada kuyu var.'); return _ie.apply(this, arguments); }; }
 
@@ -3994,7 +4000,7 @@ function halkaEylem(b, gx, gy){ const L = [], id = b ? b.id : null, B = b && BIN
   if(!b.tarla) L.push({e:'🔄', ad:'Döndür', f:() => dondur(id), kal:1});
   if(!B.gizli || b.t === 'depo') L.push({e:'↔️', ad:'Taşı', f:() => tasiBasla(id)});
   L.push({e:'ℹ️', ad:'Bilgi', bilgi:1}); return L; }
-function halkaAc(b, gx, gy){ let h = $('#halka'); if(!h){ h = document.createElement('div'); h.id = 'halka'; document.body.appendChild(h); }
+function halkaAc(b, gx, gy){ ACILIS_T = Date.now(); let h = $('#halka'); if(!h){ h = document.createElement('div'); h.id = 'halka'; document.body.appendChild(h); }
   HALKA = {gx, gy, id:b ? b.id : null}; HALKA_SON = b ? b.id : null; const L = halkaEylem(b, gx, gy), n = L.length, R = n <= 3 ? 50 : n <= 5 ? 58 : 66;
   const ad = b ? `${BINA[b.t].ad}${(b.sv || 1) > 1 ? ' · Sv ' + b.sv : ''}` : '🕳️ Kuyu';
   h.innerHTML = `<div class="hAd">${ad}</div>` + L.map((e, i) => { const q = -Math.PI / 2 + (i - (n - 1) / 2) * Math.min(0.9, 5.4 / Math.max(n, 1)); // üstte yay şeklinde
@@ -4017,6 +4023,8 @@ function halkaAc(b, gx, gy){ let h = $('#halka'); if(!h){ h = document.createEle
   const b = O.binalar.find(x => x.gx === gx && x.gy === gy), c = O.c, kuyu = c && c.kuyu && c.kuyuY && c.kuyuY[0] === gx && c.kuyuY[1] === gy;
   const t = c && c.olay && c.olay.tilki; if(t){ const k = O.binalar.find(x => x.id === t.id); if(k && Math.hypot(k.gx - gx, k.gy - gy) < 1.5) return _kd(gx, gy); }
   if(b && b.tarla && b.tarla.karga) return _kd(gx, gy);                                   // kargaya tek dokunuş
+  if(b && b.tarla && b.tarla.d === 'hazir' && !b.tarla.is) return _kd(gx, gy);           // orak işaretine tek dokunuş: biç (sahip notu)
+  if(b && b.agac && b.agac.m > 0 && typeof agacTopla === 'function'){ agacTopla(b.id); return; }   // meyveye tek dokunuş: topla
   if(b && !b.tarla && bitti(b) && Object.keys(b.hazir || {}).length) return _kd(gx, gy);   // hazır ürüne tek dokunuş: topla
   if(b || kuyu){ panelKapat(); return halkaAc(b || null, gx, gy); }
   return _kd(gx, gy); }; }
