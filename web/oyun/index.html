@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr"><head><script>window.SURUM='202612241410'</script><meta charset="utf-8">
+<html lang="tr"><head><script>window.SURUM='202612241436'</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>AutoCity</title>
 <style>
@@ -3178,7 +3178,7 @@ function isBitir(b){ const T = b.tarla, I = T.is; T.is = null; if(!I) return;
   panelYenile(); kaydet(); arayuz(); }
 function bic(b){
   const T = b.tarla, E = ekinAl(T), top = Object.values(b.hazir).reduce((a, c) => a + c, 0);
-  if(top >= 10) return tost('Tarlada ürün birikti: çiftçiler taşısın ya da depoyu boşalt.');
+  if(top >= 10){ if(!(Date.now() - (bic.t || 0) < 60000)){ bic.t = Date.now(); tost('Tarlada ürün birikti: çiftçiler taşısın ya da depoyu boşalt.'); } return; }   // 24 Ara: otomatik biçmede uyarı yağmuru olmasın
   const n = Math.max(1, Math.round(E.c * T.verim * (T.gubre ? 2 : 1)));
   b.hazir[T.ekin] = (b.hazir[T.ekin] || 0) + n; efektYazi(b, `+${n} ${URUN[T.ekin].e}`);
   say('bic_' + T.ekin, n); cpEkle(2); O.xp += 1;
@@ -4587,10 +4587,13 @@ document.addEventListener('visibilitychange', () => { if(!document.hidden) surum
 ['misir', 'uzum', 'armut', 'meyvesuyu', 'recel', 'hosaf', 'elmasuyu', 'uzumsuyu', 'salca'].forEach(k => { if(URUN[k] && !YEMEK.includes(k)) YEMEK.splice(YEMEK.indexOf('bugday'), 0, k); });
 /* ambar dolunca üretim durmasın: her 30 sn'de en çok biriken ürünün %20'si piyasa fiyatının %60'ına kendiliğinden satılır */
 let OTOSAT_T = 0;
-{ const _ot2 = otoTik; otoTik = function(dt){ _ot2(dt); OTOSAT_T += dt; if(OTOSAT_T < 30) return; OTOSAT_T = 0;
-  try { if(ambarToplam() < O.kap * 0.97) return; const [k, n] = Object.entries(O.ambar).filter(([k]) => URUN[k] && !YEMEK.includes(k) || ['bugday', 'misir'].includes(k)).sort((a, b) => b[1] - a[1])[0] || [];
-    if(!k || n < 10) return; const s = Math.floor(n * 0.2), para = s * Math.max(1, Math.round((URUN[k].d || 5) * 0.6)); dus({[k]:s}); O.para += para;
-    tost(`📦 Ambar doluydu: ${s} ${URUN[k].e} satıldı (+${para} 💰)`); arayuz(); } catch(e){} }; }
+{ const _ot2 = otoTik; otoTik = function(dt){ _ot2(dt); OTOSAT_T += dt; if(OTOSAT_T < 10) return; OTOSAT_T = 0;
+  try { if(ambarToplam() < O.kap * 0.97) return;
+    // en çok biriken ürün satılır; yemekten en az 40, inşaat malzemesinden en az 20 kalır
+    const kalsin = k => YEMEK.includes(k) ? 40 : 20;
+    const [k, n] = Object.entries(O.ambar).filter(([k, n]) => URUN[k] && n - kalsin(k) >= 10).sort((a, b) => (b[1] - kalsin(b[0])) - (a[1] - kalsin(a[0])))[0] || [];
+    if(!k) return; const s = Math.max(10, Math.floor((n - kalsin(k)) * 0.3)), para = s * Math.max(1, Math.round((URUN[k].d || 5) * 0.6)); dus({[k]:s}); O.para += para;
+    if(!(Date.now() - (otoTik.st || 0) < 20000)){ otoTik.st = Date.now(); tost(`📦 Ambar doluydu: ${s} ${URUN[k].e} satıldı (+${para} 💰)`); } arayuz(); } catch(e){} }; }
 </script>
 <script>/* =========================================================
    AutoCity — CANLI TEST REHBERİ (yalnız yerel sunucuda ya da ?rehber=1 ile açılır)
