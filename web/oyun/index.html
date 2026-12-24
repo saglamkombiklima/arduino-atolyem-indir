@@ -66,6 +66,15 @@ button.alt{background:#e4e9ee;color:#789;border:0;border-radius:14px;padding:10p
   #bNot{bottom:86px!important;right:8px!important;font-size:15px!important;padding:8px 12px!important}
   #fps{display:none}#pKutu{width:94vw!important;left:3vw!important;max-height:60vh}
 }
+/* yuvarlak bina menüsü */
+#halka{position:fixed;z-index:40;display:none;width:0;height:0;pointer-events:none}
+#halka .hAd{position:absolute;transform:translate(-50%,-50%);top:64px;white-space:nowrap;background:rgba(20,30,40,.82);color:#fff;font-weight:800;font-size:13px;padding:3px 10px;border-radius:10px}
+#halka .hD{position:absolute;transform:translate(-50%,-50%);width:54px;height:54px;border-radius:50%;border:3px solid #2E9E5B;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.3);pointer-events:auto;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:0;animation:hAc .18s ease-out}
+#halka .hD span{font-size:22px;line-height:1}
+#halka .hD small{font-size:9px;font-weight:800;color:#234;line-height:1.1;margin-top:1px;white-space:nowrap}
+#halka .hD.k{border-color:#E0352B;background:#FFF0EE}
+@keyframes hAc{from{opacity:0;transform:translate(-50%,-50%) scale(.4)}}
+.insa small.uo{display:block;color:#2E6FB0;font-size:11px;font-weight:700;margin-top:2px}
 </style></head><body>
 <div id="sahne"></div>
 <div id="donder"><b>📱</b>Telefonu yan çevir<small style="font-weight:500;font-size:15px;opacity:.85">AutoCity yatay ekranda oynanır</small></div>
@@ -2474,7 +2483,7 @@ function canliKur(){
       CANLI.hayvan.push({s, ad:tur[0], b, u:b.gx + (Math.random() - 0.5) * 0.7, v:b.gy - 0.25 - Math.random() * 0.2, hu:0, hv:0, hiz:tur[3], bek:Math.random() * 2}); } });
   // gemiler: deniz açıksa 2 gemi kıyı boyunca gider gelir
   if(bolgeAcik('liman')) for(let i = 0; i < 2; i++){ const s = new PIXI.Sprite(TX['gemi-NE']); s.anchor.set(0.5, 0.7); s.scale.set(1.4); nesneK.addChild(s);
-    CANLI.gemi.push({s, u:0.45 + i * 0.6, v:i ? 13 : 1, yon:i ? -1 : 1, hiz:0.35 + i * 0.1, bek:0}); }
+    CANLI.gemi.push({s, u:-0.2 + i * 0.4, v:i ? 13 : 1, yon:i ? -1 : 1, hiz:0.35 + i * 0.1, bek:0}); }
   // uçak: havacılık açıksa pistte kalkış / iniş döngüsü
   if(bolgeAcik('hava')){ const s = new PIXI.Sprite(TX['ucak-NE']); s.anchor.set(0.5, 0.7); s.scale.set(1.3); nesneK.addChild(s); CANLI.ucak.push({s, t:0}); }
   // yayalar: kaldırımlarda yürür
@@ -2605,13 +2614,14 @@ const asama = b => (b.tarla && bitti(b) && typeof tarlaAsama === 'function') ? t
 
 /* ---------------- şehir hesapları ---------------- */
 function sehir(){
-  let nufus = 0, isci = 0, gucArz = 6, gucTalep = 0, mutlu = 50;
+  let nufus = 0, isci = 0, gucArz = 6, gucTalep = 0, mutlu = 50; const uret = [];
   O.binalar.forEach(b => { if(!bitti(b)) return; const B = BINA[b.t];
-    nufus += binaNufus(b); isci += B.isci || 0; mutlu += B.mutlu || 0;
-    if(B.guc < 0) gucArz += -B.guc; else gucTalep += B.guc;
+    nufus += binaNufus(b); isci += B.isci || 0; mutlu += (B.mutlu || 0) * (b.sv || 1);
+    if(B.guc < 0) uret.push(b); else gucTalep += B.guc;
     if(B.tarif && B.tarif[b.tn] && B.tarif[b.tn].elektrik && b.il != null) gucArz += B.tarif[b.tn].elektrik; });
   const tok = O.aclik ? 0.6 : 1;
   const calisan = Math.round(nufus * tok);
+  const iO = isci ? Math.min(1, Math.max(0.25, calisan / isci)) : 1; uret.forEach(b => gucArz += gucUret(b, iO));
   return {nufus, calisan, isci, isciOran: isci ? Math.min(1, Math.max(0.25, calisan / isci)) : 1,
           gucArz, gucTalep, gucOran: gucTalep ? Math.min(1, gucArz / gucTalep) : 1, mutlu: Math.max(0, Math.min(100, mutlu + (typeof dukkanMutlu === 'function' ? dukkanMutlu() : 0) - (O.aclik ? 25 : 0)))};
 }
@@ -2689,6 +2699,16 @@ function teslim(id){
 function siparisAt(id){ O.siparis = O.siparis.filter(x => x.id !== id); kaydet(); panelYenile(); }
 
 /* ---------------- inşa ---------------- */
+/* bölge izinleri: her bina kendi bölgesine; çiftliğe çiftlikle ilgili gıda binaları ve ek ambar da kurulur (sahip notu 24 Ara) */
+const BOLGE_EK = {ciftlik:['firin', 'mandira', 'yagf', 'salca', 'meyvesuyu', 'ekambar']};
+const bolgeIzin = (t, bl) => BINA[t].bolge === bl || (BOLGE_EK[bl] || []).includes(t);
+/* inşa listesinde kısa üretim bilgisi: ne üretir, ne kadar elektrik, kaç çalışan */
+function uretimOzet(B){ const p = [];
+  if(B.guc < 0) p.push(`⚡ +${-B.guc} üretir`); else if(B.guc > 0) p.push(`⚡ ${B.guc} harcar`);
+  if(B.tarif && B.tarif[0]){ const T = B.tarif[0], gir = Object.entries(T.g || {}).map(([k, n]) => `${URUN[k].e}${n}`).join(' '), cik = Object.entries(T.c).map(([k, n]) => `${URUN[k].e}${n}`).join(' ');
+    if(cik) p.push(`${gir ? gir + '→' : ''}${cik} / ${T.s} sn`); if(T.elektrik) p.push(`⚡ +${T.elektrik} (${gir ? gir + ' yakar' : 'kendi'})`); }
+  if(B.nufus) p.push(`👥 +${B.nufus}`); if(B.mutlu) p.push(`😊 +${B.mutlu}`); if(B.kapEk) p.push(`📦 +${B.kapEk}`); if(B.isci) p.push(`👷 ${B.isci} çalışan`);
+  return p.join(' · '); }
 function insaEt(t, gx, gy){ if(BINA[arguments[0]] && BINA[arguments[0]].nufus && evEksik()) return tost(evEksik());
   const B = BINA[t];
   if(O.para < B.para) return tost('💰 Para yetmiyor.');
@@ -2701,16 +2721,16 @@ function insaEt(t, gx, gy){ if(BINA[arguments[0]] && BINA[arguments[0]].nufus &&
 const yikDugme = b => BINA[b.t].gizli && b.t !== 'depo' ? '' : `<div style="display:flex;gap:6px"><button class="yik" style="border-color:#2E86DE;color:#2E86DE" onclick="tasiBasla(${b.id})">↔️ Taşı</button>${BINA[b.t].gizli ? '' : `<button class="yik" onclick="yik(${b.id})">🔨 Yık (💰 ${Math.floor(BINA[b.t].para / 2)} geri)</button>`}</div>`;
 /* taşı: binayı/tarlayı aynı bölgede boş bir kareye ücretsiz taşır */
 let TASI = null;
-function tasiBasla(id){ const b = O.binalar.find(x => x.id === id); if(!b) return; TASI = id; INSA = null; panelKapat(); isaretGoster(BINA[b.t].bolge);
+function tasiBasla(id){ const b = O.binalar.find(x => x.id === id); if(!b) return; TASI = id; INSA = null; panelKapat(); isaretGoster(BINA[b.t].bolge, b.t);
   tost(`↔️ ${BINA[b.t].ad}: yeni yeri için sarı karolardan birine dokun (vazgeçmek için aynı binaya dokun)`); }
 function tasiBitir(gx, gy){ const b = O.binalar.find(x => x.id === TASI); TASI = null; isaretGizle(); if(!b) return;
   if(b.gx === gx && b.gy === gy) return tost('Taşıma iptal.');
-  if(bolgeOf(gx, gy) !== BINA[b.t].bolge || !kareAcik(gx, gy) || yolMu(gx, gy) || O.binalar.some(x => x.gx === gx && x.gy === gy) || (O.c && O.c.kuyuY && O.c.kuyuY[0] === gx && O.c.kuyuY[1] === gy))
+  if(gx === 0 || !bolgeIzin(b.t, bolgeOf(gx, gy)) || !kareAcik(gx, gy) || yolMu(gx, gy) || O.binalar.some(x => x.gx === gx && x.gy === gy) || (O.c && O.c.kuyuY && O.c.kuyuY[0] === gx && O.c.kuyuY[1] === gy))
     return tost('Buraya taşınamaz: aynı bölgede boş bir karo seç.');
   b.gx = gx; b.gy = gy; tost(`↔️ ${BINA[b.t].ad} taşındı.`); kaydet(); ciz(); arayuz(); }
 function yik(id){ const b = O.binalar.find(x => x.id === id); if(!b) return; const B = BINA[b.t];
   if(!confirm(`${B.ad} yıkılsın mı? İçindeki ürünler kaybolur, 💰 ${Math.floor(B.para / 2)} geri döner.`)) return;
-  O.binalar = O.binalar.filter(x => x !== b); O.para += Math.floor(B.para / 2); if(b.kapVerildi) O.kap = Math.max(AMBAR_BAS, O.kap - B.kapEk);
+  O.binalar = O.binalar.filter(x => x !== b); O.para += Math.floor(B.para / 2); if(b.kapVerildi) O.kap = Math.max(AMBAR_BAS, O.kap - B.kapEk * (b.sv || 1));
   if(O.c) O.c.isci.forEach(w => { if(w.hedef === id){ w.hedef = null; w.faz = 'bos'; w.yuk = w.yuk || {}; } });
   panelKapat(); tost(`🔨 ${B.ad} yıkıldı.`); kaydet(); ciz(); arayuz(); }
 function ambarBuyut(){
@@ -2737,19 +2757,21 @@ const EV_SV = [{img:'kirevi', ad:'Köy evi', nufus:6}, {img:'kasabaevi', ad:'Kas
 const DEPO_SV = [{img:'depo'}, {img:'depo2', para:400}, {img:'depo3', para:900, mal:{celik:6}}];
 // dükkân indirimi: hırdavat varsa taşıma araçları, yapı market varsa ev geliştirme %20 ucuz
 const indirim = t => O.binalar.some(b => b.t === t && bitti(b)) ? 0.8 : 1;
-const svMax = b => b.t === 'ev' ? 4 : b.t === 'depo' ? 3 : BINA[b.t].tarif ? 3 : 1;
+const svMax = b => { const B = BINA[b.t]; return b.t === 'ev' ? 4 : b.t === 'depo' ? 3 : b.tarla || B.gizli ? 1 : (B.tarif || B.kapEk || B.guc < 0 || B.dukkan || B.nufus || B.mutlu || B.lojistik) ? 3 : 1; };
+// enerji binası üretimi: seviye × çalışan oranı (işçi azsa verim düşer)
+const gucUret = (b, iO) => { const B = BINA[b.t]; return B.guc < 0 ? Math.round(-B.guc * (b.sv || 1) * (B.isci ? iO : 1)) : 0; };
 const svBilgi = (b, sv) => b.t === 'ev' ? EV_SV[sv - 1] : b.t === 'depo' ? DEPO_SV[sv - 1] : {para:BINA[b.t].para * sv, mal:sv === 3 ? {celik:3} : {}};
 const binaImg = (b, a) => a === 5 && (b.sv || 1) > 1 && (b.t === 'ev' || b.t === 'depo') ? svBilgi(b, b.sv).img : BINA[b.t].img;
-const binaNufus = b => b.t === 'ev' ? EV_SV[(b.sv || 1) - 1].nufus : BINA[b.t].nufus || 0;
+const binaNufus = b => b.t === 'ev' ? EV_SV[(b.sv || 1) - 1].nufus : (BINA[b.t].nufus || 0) * (b.sv || 1);
 const svCarpan = b => 1 + 0.5 * ((b.sv || 1) - 1);
 function yukseltDugme(b){ const sv = b.sv || 1; if(!bitti(b) || sv >= svMax(b)) return sv > 1 ? `<p class="iyi">⭐ Seviye ${sv} (en yüksek)</p>` : '';
   const Y0 = svBilgi(b, sv + 1), Y = {...Y0, para:Math.round(Y0.para * (b.t === 'ev' ? indirim('yapimarket') : 1))}, mal = Y.mal || {}, kilit = Y.lv && lv() < Y.lv;
-  const ne = b.t === 'ev' ? `${Y.ad} olur: 👥 ${Y.nufus} kişi` : b.t === 'depo' ? `Depo ve silo ${sv + 1} kat büyür` : `Üretim %${50 * sv} hızlanır`;
+  const B = BINA[b.t], ne = b.t === 'ev' ? `${Y.ad} olur: 👥 ${Y.nufus} kişi` : b.t === 'depo' ? `Depo ve silo ${sv + 1} kat büyür` : B.kapEk ? `Ambar yeri +${B.kapEk}` : B.guc < 0 ? `Elektrik ${-B.guc * sv} → ${-B.guc * (sv + 1)}` : B.dukkan ? `Raf ${RAF_MAX * sv} → ${RAF_MAX * (sv + 1)} ürün` : B.tarif ? `Üretim %${50 * sv} hızlanır` : B.nufus ? `👥 +${B.nufus} kişi` : B.mutlu ? `😊 +${B.mutlu} mutluluk` : 'Daha güçlü çalışır';
   return `<button class="go" style="background:#7B4FD6;box-shadow:0 4px 0 #52349a" onclick="yukselt(${b.id})" ${kilit ? 'disabled' : ''}>⬆️ Geliştir → Sv ${sv + 1}: ${ne}<br><small>💰 ${Y.para}${Object.entries(mal).map(([k, n]) => ' · ' + URUN[k].e + ' ' + n).join('')}${kilit ? ' · 🔒 Level ' + Y.lv : ''}</small></button>`; }
 function yukselt(id){ const b = O.binalar.find(x => x.id === id), sv = b.sv || 1; if(sv >= svMax(b)) return; const Y0 = svBilgi(b, sv + 1), Y = {...Y0, para:Math.round(Y0.para * (b.t === 'ev' ? indirim('yapimarket') : 1))}, mal = Y.mal || {};
   if(Y.lv && lv() < Y.lv) return tost('🔒 Level ' + Y.lv + ' gerekir.');
   if(O.para < Y.para || !var_(mal)) return tost('Eksik: ' + (O.para < Y.para ? '💰 ' + Y.para + ' ' : '') + Object.entries(mal).filter(([k, n]) => (O.ambar[k] || 0) < n).map(([k, n]) => URUN[k].e + ' ' + URUN[k].ad + ' → ' + nereden(k)).join(', '));
-  O.para -= Y.para; dus(mal); b.sv = sv + 1; tost(`⬆️ ${b.t === 'ev' ? Y.ad : BINA[b.t].ad} seviye ${b.sv}!`); kaydet(); ciz(); arayuz(); panelYenile(); }
+  O.para -= Y.para; dus(mal); b.sv = sv + 1; if(BINA[b.t].kapEk && b.kapVerildi) O.kap += BINA[b.t].kapEk; tost(`⬆️ ${b.t === 'ev' ? Y.ad : BINA[b.t].ad} seviye ${b.sv}!`); kaydet(); ciz(); arayuz(); panelYenile(); }
 const tx = ad => TX[ad + (GECE && TX[ad + '-gece'] ? '-gece' : '')] || TX[ad] || PIXI.Texture.EMPTY;
 let GECE = false;
 
@@ -2881,7 +2903,7 @@ function kareDokun(gx, gy){
   const bl = bolgeOf(gx, gy);
   if(!kareAcik(gx, gy)){ surpriz(gx, gy); return tost(bolgeAcik(bl) ? `☁️ Bu karo bölge büyüyünce açılır (${BOLGE[bl].e} seviye atla)` : `☁️ ${BOLGE[bl].e} ${BOLGE[bl].ad}: ⭐ Level ${BOLGE[bl].lv} olunca açılır`); }
   if(yolMu(gx, gy)){ surpriz(gx, gy); return tost('🚗 Burası yol. Boş bir karoya dokun.'); }
-  if(INSA){ if(BINA[INSA].bolge !== bl) return tost(`${BINA[INSA].ad} yalnız ${BOLGE[BINA[INSA].bolge].e} ${BOLGE[BINA[INSA].bolge].ad} bölgesine yapılır.`); const t = INSA; INSA = null; insaEt(t, gx, gy); isaretGizle(); return; }
+  if(INSA){ if(gx === 0) return tost('🌊 Burası açık deniz, gemi yolu. Kıyıdaki karoya kur.'); if(!bolgeIzin(INSA, bl)) return tost(`${BINA[INSA].ad} yalnız ${BOLGE[BINA[INSA].bolge].e} ${BOLGE[BINA[INSA].bolge].ad} bölgesine yapılır.`); const t = INSA; INSA = null; insaEt(t, gx, gy); isaretGizle(); return; }
   surpriz(gx, gy); insaMenusu(bl, gx, gy);
 }
 
@@ -2934,15 +2956,16 @@ function binaKarti(b){
       ${b.cift ? '<p class="iyi">🌱 Gübre kullanıldı: bu tur iki kat ürün!</p>' : ''}
       ${hazir.length ? `<button class="go" onclick="(()=>{const b=O.binalar.find(x=>x.id===${b.id}); topla(b,true); kaydet(); arayuz(); panelYenile();})()">📦 Topla: ${hazir.map(([k, n]) => URUN[k].e + ' ' + n).join(' ')}</button>` : ''}
       ${S.gucOran < 1 && B.guc > 0 ? '<p class="kotu">⚡ Elektrik yetmiyor: yavaş çalışıyor. Enerji Vadisi\'ne santral kur.</p>' : ''}
-      ${S.isciOran < 1 && B.isci ? '<p class="kotu">👷 İşçi yetmiyor: Merkeze ev yap, evleri doyur.</p>' : ''}${yukseltDugme(b)}${yikDugme(b)}`; };
+      ${B.isci && bitti(b) ? `<p class="etki">👷 Çalışan: <b>${Math.round(B.isci * S.isciOran)}/${B.isci}</b> kişi · verim <b>%${Math.round(S.isciOran * 100)}</b>${B.guc < 0 ? ` · ⚡ şu an <b>${gucUret(b, S.isciOran)}</b> üretiyor (tam kadroda ${-B.guc * (b.sv || 1)})` : ''}</p>` : B.guc < 0 && bitti(b) ? `<p class="etki">⚡ Şu an <b>${gucUret(b, 1)}</b> elektrik üretiyor</p>` : ''}
+      ${S.isciOran < 1 && B.isci ? '<p class="kotu">👷 İşçi yetmiyor: verim düştü. Merkeze ev yap, evleri doyur.</p>' : ''}${yukseltDugme(b)}${yikDugme(b)}`; };
   panel(`${BOLGE[B.bolge].e} ${B.ad}`, '', f); f();
 }
 function insaMenusu(bl, gx, gy){
-  const list = Object.entries(BINA).filter(([t, B]) => B.bolge === bl && !B.gizli);
+  const list = Object.entries(BINA).filter(([t, B]) => bolgeIzin(t, bl) && !B.gizli);
   panel(`${BOLGE[bl].e} ${BOLGE[bl].ad} · inşa`, list.map(([t, B]) => { const acik = binaAcik(t), yeter = O.para >= B.para && var_(B.mal);
     return `<button class="insa ${acik ? '' : 'kilit'}" ${acik ? `onclick="panelKapat(); insaEt('${t}', ${gx}, ${gy})"` : 'disabled'}>
       <img src="${OG[B.img + '-5']}" style="${B.tint ? 'filter:sepia(.3) hue-rotate(0deg)' : ''}" alt=""><b>${B.ad}</b>
-      <small>${acik ? (B.nufus && evEksik() ? `<span class="gs">${evEksik()}</span>` : gerList(B)) : `${kilitYazi(B)}`}</small>${acik && !yeter ? '<i>eksik</i>' : ''}</button>`; }).join(''));
+      <small>${acik ? (B.nufus && evEksik() ? `<span class="gs">${evEksik()}</span>` : gerList(B)) : `${kilitYazi(B)}`}</small><small class="uo">${uretimOzet(B)}</small>${acik && !yeter ? '<i>eksik</i>' : ''}</button>`; }).join(''));
 }
 function ambarPanel(){
   const f = () => { const m = {celik: Math.round(O.kap / 40), beton: Math.round(O.kap / 30)};
@@ -2968,12 +2991,12 @@ function insaListesi(sek){ if(sek) INSA_SEK = sek;
   const f = () => { const list = Object.entries(BINA).filter(([t, B]) => !B.gizli && insaBolum(B) === INSA_SEK);
     $('#pIc').innerHTML = `<div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px">${INSA_BOL.map(([k, ad]) => `<button onclick="insaListesi('${k}')" style="border:2px solid ${k === INSA_SEK ? '#F2B705' : '#dfe6ea'};background:${k === INSA_SEK ? '#FFF6D6' : '#fff'};border-radius:12px;padding:4px 9px;font-weight:800;font-size:13px;cursor:pointer">${ad}</button>`).join('')}</div>` +
     list.map(([t, B]) => { const acik = binaAcik(t) && bolgeAcik(B.bolge), evk = B.nufus && evEksik();
-    return `<button class="insa ${acik ? '' : 'kilit'}" ${acik ? `onclick="INSA='${t}'; panelKapat(); isaretGoster('${B.bolge}'); tost('${BOLGE[B.bolge].e} ${B.ad}: ${BOLGE[B.bolge].ad} bölgesinde boş bir karoya dokun')"` : 'disabled'}>
-      <img src="${OG[B.img + '-5']}" alt=""><b>${B.ad}</b><small>${acik ? (evk ? `<span class="gs">${evk}</span>` : gerList(B)) : `${kilitYazi(B)}`}</small></button>`; }).join(''); };
+    return `<button class="insa ${acik ? '' : 'kilit'}" ${acik ? `onclick="INSA='${t}'; panelKapat(); isaretGoster('${B.bolge}', '${t}'); tost('${BOLGE[B.bolge].e} ${B.ad}: sarı karolardan birine dokun')"` : 'disabled'}>
+      <img src="${OG[B.img + '-5']}" alt=""><b>${B.ad}</b><small>${acik ? (evk ? `<span class="gs">${evk}</span>` : gerList(B)) : `${kilitYazi(B)}`}</small><small class="uo">${uretimOzet(B)}</small></button>`; }).join(''); };
   panel('🏗️ Ne yapalım?', '', f); f(); panelSigdir(); }
 let ISARET = [];
-function isaretGoster(bl){ isaretGizle(); for(let gy = 0; gy < HARITA.n; gy++) for(let gx = 0; gx < HARITA.n; gx++){
-  if(bolgeOf(gx, gy) !== bl || !kareAcik(gx, gy) || yolMu(gx, gy) || O.binalar.some(b => b.gx === gx && b.gy === gy)) continue; const [x, y] = iso(gx, gy);
+function isaretGoster(bl, t){ isaretGizle(); for(let gy = 0; gy < HARITA.n; gy++) for(let gx = 0; gx < HARITA.n; gx++){
+  if((t ? !bolgeIzin(t, bolgeOf(gx, gy)) : bolgeOf(gx, gy) !== bl) || gx === 0 || !kareAcik(gx, gy) || yolMu(gx, gy) || O.binalar.some(b => b.gx === gx && b.gy === gy)) continue; const [x, y] = iso(gx, gy);
   const g = new PIXI.Graphics().poly([0, -70, 140, 0, 0, 70, -140, 0]).fill({color:0xF2B705, alpha:0.35}).stroke({color:0xF2B705, width:6}); g.x = x; g.y = y; g.zIndex = 8000; nesneK.addChild(g); ISARET.push(g); } }
 function isaretGizle(){ ISARET.forEach(g => g.destroy()); ISARET = []; }
 
@@ -3274,8 +3297,6 @@ function ciftlikTik(dt){
 { const _kd = kareDokun; kareDokun = function(gx, gy){
   if(TASI || YOL_MOD) return _kd(gx, gy);
   const b = O.binalar.find(x => x.gx === gx && x.gy === gy);
-  if(SON_DOKUN && Date.now() - SON_DOKUN.t < 400 && C().kuyu){ const hit = O.binalar.find(x => KANAL.bagli.has(x.id) && (() => { const [vx, vy] = vanaYeri(x); const p = dunya.toGlobal({x:vx, y:vy - 16}); return Math.hypot(p.x - SON_DOKUN.x, p.y - SON_DOKUN.y) < 28 * Math.max(1, KAM.z); })());
-    if(hit){ INSA = null; panelKapat(); return kapak(hit.id); } }
   const t = C().olay.tilki; if(t){ const k = O.binalar.find(x => x.id === t.id); if(k && Math.hypot(k.gx - gx, k.gy - gy) < 1.5){ C().olay.tilki = null; say('tilki'); cpEkle(3); O.xp += 3; efektYazi(k, '🦊 Kaçtı!'); return; } }
   if(KUYU_SEC){ INSA = null; return kuyuKur(gx, gy); }
   if(b && b.tarla && bitti(b)){ INSA = null; return tarlaDokun(b); }
@@ -3346,9 +3367,16 @@ function vanaEk(id){ const b = O.binalar.find(x => x.id === id); if(!b || !KANAL
 function vanaKapa(id){ const b = O.binalar.find(x => x.id === id); if(!b) return; b.akis = 0; tost('🚰 Vana kapandı.'); panelYenile(); kaydet(); }
 function vanaHTML(b){ if(!C().kuyu || !C().kuyuY) return '';
   if(!KANAL.bagli.has(b.id)) return `<p class="kotu">🚱 Bu ${b.tarla ? 'tarlaya' : 'binaya'} boru bağlanmıyor (araya bina girmiş ya da kuyu uzak). Elle su taşımalısın ya da kuyuyu yakına taşı.</p>`;
+  return `<button class="go" style="background:#2E86DE;box-shadow:none" onclick="kuyuSula(${b.id})">🚰 Kuyudan su ver (taşmadan doldurur)</button>`;
   return `<button class="go" style="background:#2E86DE;box-shadow:none" onclick="vanaEk(${b.id})">🚰 Vanayı aç: +1 tur su ${b.akis > 0 ? `(akıyor: ${Math.ceil(b.akis / 3)} tur)` : ''}</button>
     ${b.akis > 0 ? `<button class="go" style="background:#E0352B;box-shadow:none" onclick="vanaKapa(${b.id})">⛔ Vanayı kapat</button>` : ''}
     <p class="bilgi" style="font-size:13px">1 tur ≈ %45 su. Haritadaki vanaya dokun: açıksa kapanır, kapalıysa açılır.</p>`; }
+/* tek vana kuyuda: dokununca suya ihtiyacı olan her tarla/hayvan binasına, taşmayacak kadar su gider */
+const suIhtiyac = b => 100 - (b.tarla ? b.tarla.nem : b.su);
+const suGerek = () => O.binalar.filter(b => KANAL.bagli.has(b.id) && !(b.akis > 0) && suIhtiyac(b) > 35);
+function kuyuSula(id){ const L = id != null ? O.binalar.filter(b => b.id === id && KANAL.bagli.has(b.id)) : O.binalar.filter(b => KANAL.bagli.has(b.id) && suIhtiyac(b) > 15);
+  let n = 0; L.forEach(b => { const a = Math.min(9, Math.floor(suIhtiyac(b) / 15)); if(a > (b.akis || 0)){ b.akis = a; n++; } });
+  if(n){ say('kapak'); tost(`🚰 Kuyudan ${n} yere su gidiyor.`); } else tost('💧 Şu an susuz yer yok.'); panelYenile(); kaydet(); }
 function suKanal(b, dt){ if(!(b.akis > 0) || !KANAL.bagli.has(b.id)) return false;
   const a = Math.min(dt, b.akis); b.akis -= a; b.vAci = (b.vAci || 0) + a * 6;
   let dolu; if(b.tarla){ const T = b.tarla; dolu = T.nem + 15 * a > 100.5; T.nem = Math.min(100, T.nem + 15 * a); if(dolu) T.fazla = Math.max(9, (T.fazla || 0) + a); }
@@ -3399,15 +3427,21 @@ function isciSprYenile(){ CG.isci.forEach(s => { s.s.destroy(); s.et.destroy(); 
 function ciftlikCizKur(){ CG.vana = null; CG.vyazi = {}; CG.isci = []; CG.kam = []; CG.karga = {}; CG.tilki = null; CG.rozet = {}; CG.bariyer = null;
   const d = depoB(); if(d){ const g = new PIXI.Graphics(); nesneK.addChild(g); CG.bariyer = {g, a:0}; } }
 function efektYazi(b, metin){ if(!app) return; const [x, y] = iso(b.gx, b.gy);
-  const t = new PIXI.Text({text:metin, style:{fontFamily:EMOJI_FONT, fontSize:46, fontWeight:'800', fill:0xffffff, stroke:{color:0x2E9E5B, width:8}}});
-  t.anchor.set(0.5); t.x = x; t.y = y - 200; efektK.addChild(t); PARC.push({g:t, t:0, yazi:true}); }
+  const t = new PIXI.Text({text:metin, style:{fontFamily:EMOJI_FONT, fontSize:24, fontWeight:'800', fill:0xffffff, stroke:{color:0x2E9E5B, width:5}}});
+  t.anchor.set(0.5); t.x = x; t.y = y - 60; efektK.addChild(t); PARC.push({g:t, t:0, yazi:true}); }
 function vanaCiz(t){ if(!CG.vana || CG.vana.destroyed){ CG.vana = new PIXI.Graphics(); CG.vana.zIndex = 99990; nesneK.addChild(CG.vana); }
   const g = CG.vana; g.clear(); if(!C().kuyu || !C().kuyuY) return;
   BORU.forEach(B => { const b = O.binalar.find(x => x.id === B.id); if(!b || !(b.akis > 0)) return;
     const seg = []; let top = 0; for(let i = 1; i < B.n.length; i++){ const L = Math.hypot(B.n[i][0] - B.n[i - 1][0], B.n[i][1] - B.n[i - 1][1]); seg.push(L); top += L; }
     for(let d = (t * 120) % 40; d < top; d += 40){ let r = d, i = 0; while(i < seg.length - 1 && r > seg[i]){ r -= seg[i]; i++; } const f = seg[i] ? r / seg[i] : 0;
       g.circle(B.n[i][0] + (B.n[i + 1][0] - B.n[i][0]) * f, B.n[i][1] + (B.n[i + 1][1] - B.n[i][1]) * f, 6).fill({color:0x3fa7f0, alpha:0.9}); } });
-  O.binalar.filter(b => KANAL.bagli.has(b.id)).forEach(b => { const [x, y0] = vanaYeri(b), y = y0 - 16, a = b.vAci || 0, renk = b.akis > 0 ? 0x2E86DE : 0xE0352B;
+  Object.values(CG.vyazi || {}).forEach(L => L.visible = false);
+  { const ak = O.binalar.some(b => KANAL.bagli.has(b.id) && b.akis > 0), gerek = suGerek().length, [x, y0] = iso(C().kuyuY[0], C().kuyuY[1]), y = y0 - 30, a = t * (ak ? 4 : 0), renk = ak ? 0x2E86DE : gerek ? 0xE0352B : 0x2E9E5B;
+    g.circle(x, y, 22).fill({color:0xffffff, alpha:0.9}).stroke({width:5, color:renk});
+    for(let k = 0; k < 2; k++){ const q = a + k * Math.PI / 2; g.moveTo(x - Math.cos(q) * 14, y - Math.sin(q) * 14).lineTo(x + Math.cos(q) * 14, y + Math.sin(q) * 14).stroke({width:4, color:renk}); }
+    g.circle(x, y, 4).fill(0x40454b);
+    if(gerek && !ak){ g.circle(x + 18, y - 18, 10).fill(0xE0352B); } }
+  [].forEach(b => { const [x, y0] = vanaYeri(b), y = y0 - 16, a = b.vAci || 0, renk = b.akis > 0 ? 0x2E86DE : 0xE0352B;
     g.rect(x - 3, y, 6, 14).fill(0x5d636a); g.circle(x, y, 11).stroke({width:4, color:renk});
     for(let k = 0; k < 2; k++){ const q = a + k * Math.PI / 2; g.moveTo(x - Math.cos(q) * 11, y - Math.sin(q) * 5).lineTo(x + Math.cos(q) * 11, y + Math.sin(q) * 5).stroke({width:3, color:renk}); }
     g.circle(x, y, 3).fill(0x40454b);
@@ -3621,8 +3655,8 @@ function dukkanTik(dt){
   if(DK.t >= aralik){ DK.t = 0;
     const ist = dukkanlar().filter(b => !b.yolda).map(b => { if(!b.raf) b.raf = {}; const k = BINA[b.t].dukkan.filter(k => (b.raf[k] || 0) < 4 && (O.ambar[k] || 0) >= 1).sort((p, q) => (b.raf[p] || 0) - (b.raf[q] || 0))[0]; return k ? {b, k} : null; }).filter(Boolean);
     ist.sort((p, q) => Object.values(p.b.raf).reduce((a, c) => a + c, 0) - Object.values(q.b.raf).reduce((a, c) => a + c, 0));   // en boş raf önce
-    const s = ist[0]; if(s){ const n = Math.min(L ? RAF_IKMAL : 2, O.ambar[s.k], RAF_MAX - (s.b.raf[s.k] || 0)); dus({[s.k]:n}); s.b.yolda = 1;
-      const teslim = () => { s.b.yolda = 0; s.b.raf[s.k] = Math.min(RAF_MAX, (s.b.raf[s.k] || 0) + n); };
+    const s = ist[0]; if(s){ const n = Math.min(L ? RAF_IKMAL : 2, O.ambar[s.k], RAF_MAX * (s.b.sv || 1) - (s.b.raf[s.k] || 0)); dus({[s.k]:n}); s.b.yolda = 1;
+      const teslim = () => { s.b.yolda = 0; s.b.raf[s.k] = Math.min(RAF_MAX * (s.b.sv || 1), (s.b.raf[s.k] || 0) + n); };
       if(!(L && kamyonGonder(L, s.b, URUN[s.k].e + n, teslim))) teslim(); arayuz(); } }
   // satış: halk raftan alır (nüfus arttıkça daha sık)
   const S = sehir(); DK.satT += dt * (1 + S.nufus / 60);
@@ -3643,7 +3677,7 @@ function dukkanMutlu(){ if(!O || !O.binalar) return 0; let m = 0; dukkanlar().fo
   const f = () => { f0(); let h = '';
     if(B.dukkan){ if(!b.raf) b.raf = {};
       h = `<h4>🛒 Raflar</h4>` + B.dukkan.map(k => { const n = b.raf[k] || 0;
-        return `<div style="display:flex;align-items:center;gap:8px;margin:3px 0"><span style="width:120px">${URUN[k].e} ${URUN[k].ad}</span><span style="flex:1;height:12px;background:#e3e9ee;border-radius:8px;overflow:hidden"><i style="display:block;height:100%;width:${n * 10}%;background:${n ? '#2E9E5B' : '#E0352B'}"></i></span><b>${n}/${RAF_MAX}</b></div>`; }).join('')
+        return `<div style="display:flex;align-items:center;gap:8px;margin:3px 0"><span style="width:120px">${URUN[k].e} ${URUN[k].ad}</span><span style="flex:1;height:12px;background:#e3e9ee;border-radius:8px;overflow:hidden"><i style="display:block;height:100%;width:${n * 10 / (b.sv || 1)}%;background:${n ? '#2E9E5B' : '#E0352B'}"></i></span><b>${n}/${RAF_MAX * (b.sv || 1)}</b></div>`; }).join('')
         + `<p class="bilgi" style="font-size:13px">${lojistikB() ? '🚚 Lojistik Merkezi rafları dolduruyor' + (b.yolda ? ' · kamyon yolda' : '') : '⚠️ Lojistik Merkezi yok: raflar yavaş ve az doluyor. İnşa → Evler ve şehir → Lojistik Merkezi'} · satış: ${b.satis || 0}</p>`
         + (rafBos(b) ? '<p class="kotu">📭 Raflar boş: halk mutsuz. Ambarda bu ürünlerden olmalı.</p>' : ''); }
     if(B.lojistik){ const d = dukkanlar(); h = `<h4>🚚 Lojistik</h4><p>Bağlı dükkân: <b>${d.length}</b> · boş raflı: <b>${d.filter(rafBos).length}</b></p><p class="bilgi" style="font-size:13px">Ambardaki ürünler kamyonlarla dükkân raflarına gider. Depolardan gelen nakliye de buraya uğrar.</p>`; }
@@ -3889,6 +3923,59 @@ function ses(tip){ if(O && O.sessiz) return; try { if(!SES) SES = new (window.Au
 function sesDegis(){ O.sessiz = !O.sessiz; const b = $('#bSes'); if(b) b.textContent = O.sessiz ? '🔇' : '🔊'; if(!O.sessiz) ses('tik'); kaydet(); }
 setTimeout(() => { if($('#bSes')) return; const gece = [...document.querySelectorAll('button')].find(b => b.textContent.includes('🌙') || b.textContent.includes('☀️'));
   if(!gece) return; const b = gece.cloneNode(false); b.id = 'bSes'; b.removeAttribute('onclick'); b.onclick = sesDegis; b.textContent = O && O.sessiz ? '🔇' : '🔊'; gece.after(b); }, 1200);
+</script>
+<script>/* AutoCity — yuvarlak bina menüsü (sahip notu 24 Ara)
+   Binaya dokununca harita kaybolmaz: binanın çevresinde yalnız o binaya yapılabilecek işler küçük yuvarlak düğmeler olarak çıkar.
+   ℹ️ Bilgi düğmesi eski tam pencereyi açar. Kuyu da aynı menüyü kullanır (tek vana). */
+let HALKA = null, HALKA_GEC = 0, HALKA_SON = null;
+function halkaKapat(){ const h = $('#halka'); if(h) h.style.display = 'none'; HALKA = null; }
+function halkaYer(){ if(!HALKA) return; const h = $('#halka'); const [x, y] = iso(HALKA.gx, HALKA.gy); const p = dunya.toGlobal({x, y:y - 40});
+  h.style.left = p.x + 'px'; h.style.top = p.y + 'px'; }
+function halkaEylem(b, gx, gy){ const L = [], id = b ? b.id : null, B = b && BINA[b.t];
+  if(!b){ // kuyu
+    const n = suGerek().length; L.push({e:'🚰', ad:n ? `Sula (${n})` : 'Sula', f:() => kuyuSula(), kirmizi:n > 0});
+    L.push({e:'↔️', ad:'Taşı', f:() => kuyuKaz()}); L.push({e:'ℹ️', ad:'Bilgi', f:() => kuyuKarti()}); return L; }
+  const a = O.ariza && O.ariza.aktif; if(a && a.bid === id) L.push({e:'🔧', ad:'Tamir', f:() => arizaCoz(), kirmizi:true});
+  if(!bitti(b)){ L.push({e:'ℹ️', ad:'Bilgi', f:null}); return L; }
+  if(b.tarla){ const T = b.tarla;
+    if(T.karga) L.push({e:'🐦', ad:'Kov', f:() => tarlaDokun(b), kirmizi:true});
+    if(!T.is){ if(T.d === 'hazir') L.push({e:'🌾', ad:'Biç', f:() => isIste(b, 'bic')});
+      if(T.d === 'bos') L.push({e:'🟫', ad:'Sür', f:() => isIste(b, 'sur')});
+      if(T.d === 'surulu') L.push({e:'🌱', ad:'Ek', f:null});
+      if(T.d === 'ekili' && T.nem < 70) L.push({e:'💧', ad:'Sula', f:() => KANAL.bagli.has(id) ? kuyuSula(id) : sula(id), kirmizi:T.nem < 30}); } }
+  if(Object.keys(b.hazir || {}).length && !b.tarla) L.push({e:'📦', ad:'Topla', f:() => { topla(b, true); kaydet(); arayuz(); }});
+  if(b.su != null && hayvanMi(b)){ if(b.su < 90) L.push({e:'💧', ad:'Su ver', f:() => bakimYap(id, 'su'), kirmizi:b.su < 25}); if(b.temiz < 90) L.push({e:'🧹', ad:'Temizle', f:() => bakimYap(id, 'temiz'), kirmizi:b.temiz < 25}); }
+  if(b.t === 'depo') L.push({e:'🚚', ad:'Kamyon', f:() => kamyonCagir(true)});
+  if(typeof agTamam === 'function' && !agTamam(b) && BINA[b.t].yolGerek !== false && typeof yolBagla === 'function' && b.dur === 'ag') L.push({e:'🛣️', ad:'Yol yap', f:() => yolBagla(id), kirmizi:true});
+  if((b.sv || 1) < svMax(b)) L.push({e:'⬆️', ad:'Geliştir', f:() => yukselt(id)});
+  if(!B.gizli || b.t === 'depo') L.push({e:'↔️', ad:'Taşı', f:() => tasiBasla(id)});
+  L.push({e:'ℹ️', ad:'Bilgi', f:null}); return L; }
+function halkaAc(b, gx, gy){ let h = $('#halka'); if(!h){ h = document.createElement('div'); h.id = 'halka'; document.body.appendChild(h); }
+  HALKA = {gx, gy, id:b ? b.id : null}; HALKA_SON = b ? b.id : null; const L = halkaEylem(b, gx, gy), n = L.length, R = n <= 3 ? 62 : n <= 5 ? 72 : 84;
+  const ad = b ? `${BINA[b.t].ad}${(b.sv || 1) > 1 ? ' · Sv ' + b.sv : ''}` : '🕳️ Kuyu';
+  h.innerHTML = `<div class="hAd">${ad}</div>` + L.map((e, i) => { const q = -Math.PI / 2 + (i - (n - 1) / 2) * Math.min(0.95, 5.6 / Math.max(n, 1)); // üstte yay şeklinde
+    return `<button class="hD${e.kirmizi ? ' k' : ''}" style="left:${Math.cos(q) * R}px;top:${Math.sin(q) * R + 18}px" data-i="${i}"><span>${e.e}</span><small>${e.ad}</small></button>`; }).join('');
+  h.querySelectorAll('.hD').forEach(d => d.onclick = ev => { ev.stopPropagation(); const e = L[+d.dataset.i]; halkaKapat();
+    if(e.f){ e.f(); ses && ses('tik'); return; }
+    const bb = O.binalar.find(x => x.id === HALKA_SON); if(bb && bb.tarla){ SON_DOKUN = null; return tarlaKarti(bb); }
+    const p = dunya.toGlobal({x:iso(gx, gy)[0], y:iso(gx, gy)[1]}); SON_DOKUN = {x:p.x, y:p.y, t:Date.now()}; HALKA_GEC = 1; try { kareDokun(gx, gy); } finally { HALKA_GEC = 0; } });
+  h.style.display = 'block'; halkaYer(); if(typeof iz === 'function') iz('halka', ad); }
+/* dokunma: binaya ya da kuyuya dokununca halka; özel modlarda (inşa, taşı, yol, kuyu seçimi) eski davranış */
+{ const _kd = kareDokun; kareDokun = function(gx, gy){ halkaKapat();
+  if(HALKA_GEC || TASI || INSA || (typeof YOL_MOD !== 'undefined' && YOL_MOD) || (typeof KUYU_SEC !== 'undefined' && KUYU_SEC)) return _kd(gx, gy);
+  const b = O.binalar.find(x => x.gx === gx && x.gy === gy), c = O.c, kuyu = c && c.kuyu && c.kuyuY && c.kuyuY[0] === gx && c.kuyuY[1] === gy;
+  const t = c && c.olay && c.olay.tilki; if(t){ const k = O.binalar.find(x => x.id === t.id); if(k && Math.hypot(k.gx - gx, k.gy - gy) < 1.5) return _kd(gx, gy); }
+  if(b && b.tarla && b.tarla.karga) return _kd(gx, gy);                                   // kargaya tek dokunuş
+  if(b && !b.tarla && bitti(b) && Object.keys(b.hazir || {}).length) return _kd(gx, gy);   // hazır ürüne tek dokunuş: topla
+  if(b || kuyu){ panelKapat(); return halkaAc(b || null, gx, gy); }
+  return _kd(gx, gy); }; }
+{ const _ku = kameraUygula; kameraUygula = function(){ _ku(); halkaYer(); }; }
+/* gemi yolu (en dış deniz şeridi) boş kalsın: oraya kurulmuş yol ve binalar kıyıya alınır */
+function denizTemizle(){ let n = 0; if(O.yol) Object.keys(O.yol).forEach(k => { if(+k.split(',')[0] === 0){ delete O.yol[k]; n++; } });
+  O.binalar.filter(b => b.gx === 0).forEach(b => { for(let d = 0; d < HARITA.n; d++) for(const gy of [b.gy + d, b.gy - d]){ if(gy < 0 || gy >= HARITA.n || b.gx !== 0) continue;
+    if(bolgeIzin(b.t, bolgeOf(1, gy)) && !yolMu(1, gy) && !doluMu(1, gy)){ b.gx = 1; b.gy = gy; n++; } } });
+  if(n && typeof AG !== 'undefined') AG.hazir = false; return n; }
+addEventListener('load', () => setTimeout(() => { try { if(denizTemizle()){ kaydet(); ciz(); } } catch(e){} }, 1500));
 </script>
 <script>/* =========================================================
    AutoCity — CANLI TEST REHBERİ (yalnız yerel sunucuda ya da ?rehber=1 ile açılır)
