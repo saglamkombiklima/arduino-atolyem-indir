@@ -4477,6 +4477,49 @@ function canlandir(dt, zaman){
 { const _c = ciz; ciz = function(){ CANLA.forEach(c => { if(c.tip === 'asansor' && !c.g.destroyed) c.g.destroy(); }); _c(); }; }
 { const _g = gorselGuncelle; gorselGuncelle = function(t){ _g(t); try { canlandir(1 / 60, t); } catch(e){} }; }
 </script>
+<script>/* AutoCity — sahip notları 24 Ara öğle:
+   1) Yık düğmesi halkaya geri geldi.
+   2) Temizle / su ver: aynı türden bütün binalar birden (kümeste bütün kümesler, ahırda bütün ahırlar).
+   3) Geliştirince bina büyüyüp yola taşmasın; boyu aynı kalır, üretim hızlanır (Sv başına +%50, bilgide yazar).
+   4) Dokun = tarla ne durumdaysa o iş (hazır → biç, boş → tohum); BASILI TUT = bütün seçenekler.
+   5) Çiftlik Sv 5'te biçme, Sv 6'da ekim kendiliğinden (otomatik tarla). Hasat robotu (Arduino) varsa zaten hepsi. */
+{ const _he = halkaEylem; halkaEylem = function(b, gx, gy){ const L = _he(b, gx, gy);
+  if(b && bitti(b) && !BINA[b.t].gizli){ const i = L.findIndex(e => e.bilgi); L.splice(i < 0 ? L.length : i, 0, {e:'🗑️', ad:'Yık', f:() => yik(b.id)}); }
+  return L; }; }
+
+{ const _bk = bakimYap; bakimYap = function(id, ne){ const b = O.binalar.find(x => x.id === id); if(!b) return;
+  const ayni = O.binalar.filter(x => x.t === b.t && x.su != null && x !== b && bitti(x));
+  ayni.forEach(x => { x[ne] = 100; });
+  _bk(id, ne); if(ayni.length) tost(`${ne === 'su' ? '💧' : '🧹'} ${ayni.length + 1} ${BINA[b.t].ad.toLowerCase()} birden ${ne === 'su' ? 'sulandı' : 'temizlendi'}.`); }; }
+
+/* geliştirmede boy sabit: binaCiz'den sonra ölçeği 1'e çek (aynayı koru) */
+{ const _bc = binaCiz; binaCiz = function(b){ const r = _bc.apply(this, arguments); const R = SPR[b.id];
+  if(R && R.s && (b.sv || 1) > 1){ const ayna = R.s.scale.x < 0 ? -1 : 1; R.s.scale.set(1); R.s.scale.x = ayna; R.by = 1; } return r; }; }
+{ const _oz = binaOzet; binaOzet = function(b){ const L = _oz(b); if(b && (b.sv || 1) > 1 && BINA[b.t].tarif) L.unshift(`⚡ Sv ${b.sv}: ${svCarpan(b).toFixed(1)}× hızlı üretim`); return L.slice(0, 5); }; }
+
+/* basılı tut → seçenekler halkası; kısa dokunuş → doğrudan iş */
+let UZUN_T = null, UZUN_OLDU = 0;
+(function bagla(){ const c = typeof app !== 'undefined' && app && app.canvas; if(!c) return setTimeout(bagla, 300);
+  c.addEventListener('pointerdown', e => { clearTimeout(UZUN_T); UZUN_OLDU = 0; const x = e.clientX, y = e.clientY;
+    UZUN_T = setTimeout(() => { if(TASI || INSA) return; const [gx, gy] = ekrandanKare(x, y), b = O.binalar.find(o => o.gx === gx && o.gy === gy);
+      if(!b) return; UZUN_OLDU = 1; panelKapat(); halkaAc(b, gx, gy); if(navigator.vibrate) navigator.vibrate(25); }, 520); });
+  const iptal = () => clearTimeout(UZUN_T);
+  c.addEventListener('pointermove', e => { if(e.buttons && (Math.abs(e.movementX) + Math.abs(e.movementY)) > 4) iptal(); });
+  c.addEventListener('pointerup', iptal, true); c.addEventListener('pointercancel', iptal); })();
+{ const _kd = kareDokun; kareDokun = function(gx, gy){ if(UZUN_OLDU){ UZUN_OLDU = 0; return; } return _kd(gx, gy); }; }
+
+/* çiftlik seviyesiyle otomatik tarla */
+let OTO_TARLA_T = 0;
+function otoTarla(){ const l = csev(); if(l < 5 || otoAktif('hasat')) return;
+  O.binalar.forEach(b => { const T = b.tarla; if(!T || T.is || !bitti(b) || T.karga) return;
+    if(T.d === 'hazir') return isIste(b, 'bic');
+    if(l >= 6 && (T.d === 'bos' || T.d === 'surulu')){ const e = T.son && EKIN[T.son] && csev() >= EKIN[T.son].sv ? T.son : 'bugday';
+      if((O.ambar[e] || 0) >= 1) dus({[e]:1}); else if(O.para >= 5) O.para -= 5; else return; if(T.d === 'bos') T.d = 'surulu'; isIste(b, 'ek', e); } });
+  if(!O.otoTarlaHaber){ O.otoTarlaHaber = 1; tost(l >= 6 ? '🤖 Tarlalar artık kendiliğinden biçiliyor ve ekiliyor (Çiftlik Sv 6).' : '🤖 Tarlalar artık kendiliğinden biçiliyor (Çiftlik Sv 5). Sv 6\'da ekim de otomatik.'); } }
+{ const _ot = otoTik; otoTik = function(dt){ _ot(dt); OTO_TARLA_T += dt; if(OTO_TARLA_T >= 2){ OTO_TARLA_T = 0; try { otoTarla(); } catch(e){} } }; }
+/* biçilen ekini hatırla: otomatik ekim aynısını eker */
+{ const _ek = ek; ek = function(id, ekin){ const b = O.binalar.find(x => x.id === id); if(b && b.tarla) b.tarla.son = ekin; return _ek(id, ekin); }; }
+</script>
 <script>/* =========================================================
    AutoCity — CANLI TEST REHBERİ (yalnız yerel sunucuda ya da ?rehber=1 ile açılır)
    ayak izi + adım listesi + atlanan hatırlatma + hata yakalayıcı + not + sıfırla + kendiliğinden yenilenme
