@@ -4317,6 +4317,46 @@ setInterval(() => { try { modEkran(); } catch(e){} }, 2000);
   const yeni = SIRA.map(k => GOREV.find(g => g.k === k)).filter(Boolean), kalan = GOREV.filter(g => !SIRA.includes(g.k));
   GOREV.length = 0; GOREV.push(...yeni, ...kalan); }
 </script>
+<script>/* AutoCity — serbest harita (sahip notu 24 Ara: "haritayı serbest bırak, bölge bölge olsun")
+   Ekranda bakınca:  ÜST = 🏘️ Yaşam (ev, apartman, bakkal, pastane, kafe, park, dükkânlar)
+                     SOL = 🌾 Çiftlik (tarla, bahçe, kümes, ahır, değirmen, yem, depo; fırın/mandıra/ek ambar da olur)
+                     ALT = 🏭 Sanayi (bütün fabrikalar: reçel, meyve suyu, salça, yağ, mandıra, kereste, geri dönüşüm…)
+                     SAĞ = 🌲 Orman (sanayiye yakın), ⛏️ Maden, ⚡ Enerji;  en sağ şerit ✈️ Havalimanı;  sol üst kıyı 🌊 Liman
+   Arsanın tamamı baştan açık (bulut yok). Kilit yalnız binada: level gelince bina açılır.
+   Ürün bölgeler arasında kamyonla taşınır. Eski kayıtlarda kurulmuş binalar yerinde kalır. */
+const O_ = HARITA.orta;
+bolgeOf = function(gx, gy){
+  if(gx === 0) return 'liman';
+  if(gx >= HARITA.n - 3) return 'hava';
+  if(gx < O_ && gy > O_) return 'merkez';
+  if(gx < O_ && gy < O_) return 'ciftlik';
+  if(gx > O_ && gy < O_) return 'sanayi';
+  if(gx > O_ && gy > O_) return gy <= O_ + 4 ? 'orman' : gx <= O_ + 5 ? 'maden' : 'enerji';
+  // ana yolların üstü: komşu bölge
+  if(gx === O_ && gy === O_) return 'merkez';
+  if(gx === O_) return gy > O_ ? 'merkez' : 'ciftlik';
+  return gx > O_ ? 'sanayi' : 'merkez'; };
+BOLGE.orman = {ad:'Orman', e:'🌲', zemin:'cim', lv:1, renk:'#2f6b3a'};
+BOLGE.merkez.ad = 'Yaşam Alanı'; BOLGE.merkez.e = '🏘️';
+Object.values(BOLGE).forEach(B => { B.lv = 1; });
+kareAcik = (gx, gy) => gx >= 0 && gy >= 0 && gx < HARITA.n && gy < HARITA.n;
+
+/* binalar bölgelerine */
+const YENI_BOLGE_T = {
+  merkez:['ev', 'apart', 'market', 'park', 'bakkal', 'manav', 'pastane', 'kafe', 'hirdavat', 'yapimarket', 'elektronikmag', 'giyim', 'kontrol', 'atolye', 'firin'],
+  ciftlik:['tarla', 'bahce', 'kumes', 'ahir', 'depo', 'degirmen', 'yemf'],
+  sanayi:['mandira', 'yagf', 'salca', 'meyvesuyu', 'recelhane', 'paketleme', 'dokum', 'betonf', 'camf', 'aletf', 'elekt', 'tekstil', 'sanayidepo', 'kereste', 'geri', 'lojistik'],
+  orman:['orman'], maden:['ocak', 'demirc'], enerji:['gunes', 'biyogaz', 'ruzgar', 'trafo']};
+Object.entries(YENI_BOLGE_T).forEach(([bl, L]) => L.forEach(t => { if(BINA[t]) BINA[t].bolge = bl; }));
+/* bir binanın birden çok bölgede kurulabildiği yerler */
+Object.keys(BOLGE_EK).forEach(k => delete BOLGE_EK[k]);
+Object.assign(BOLGE_EK, {ciftlik:['firin', 'mandira', 'ekambar'], merkez:['ekambar', 'lojistik'], orman:['kereste'], sanayi:['trafo', 'ekambar']});
+/* inşa menüsü bölümleri */
+INSA_BOL.length = 0;
+INSA_BOL.push(['merkez', '🏘️ Yaşam'], ['ciftlik', '🌾 Çiftlik'], ['sanayi', '🏭 Sanayi'], ['orman', '🌲 Orman'], ['maden', '⛏️ Maden'], ['enerji', '⚡ Enerji'], ['diger', '🌍 Diğer']);
+if(typeof AG !== 'undefined') AG.hazir = false;
+ciftlikKareAcik = (gx, gy) => bolgeOf(gx, gy) === 'ciftlik';   // çiftlik arsası baştan tamamen açık (kuyu da her yere)
+</script>
 <script>/* AutoCity — Arduino dersleri (YOL-HARITASI.md bölüm 2, Çağ 1: Tarım)
    Her ders 4 adım: 1 Kod (boşluğu doldur) → 2 Şema (doğru parçayı seç) → 3 Pin (kabloyu doğru pine tak) → 4 Dene (sensörü kaydır, sonucu gör).
    Ders Arduino Atölyesi'nde açılır. Bitince: ⭐, "kod" görevi sayılır; dersin otomasyonu varsa Arduino modunda
