@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr"><head><script>window.SURUM='202612241731'</script><meta charset="utf-8">
+<html lang="tr"><head><script>window.SURUM='202612241813'</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>AutoCity</title>
 <style>
@@ -3232,11 +3232,12 @@ function isciTik(dt){
       if(w.faz === 'isgit'){ if(adim(w, b.gx + 0.3, b.gy - 0.35, hz * dt)){ w.faz = 'calis'; w.ts = IS[b.tarla.is.tip].s * (c.tasima >= 2 ? 0.5 : 1); w.t = w.ts; } return; }
       w.t -= dt; const p = 1 - Math.max(0, w.t) / w.ts, sira = Math.floor(p * 4), x = (sira % 2 ? 1 : -1) * Math.cos((p * 4 % 1) * Math.PI) * 0.32;
       const tu = b.gx + x, tv = b.gy + 0.32 - sira * 0.21; w.du = tu - w.u; w.dv = tv - w.v; w.u += (tu - w.u) * Math.min(1, dt * 6); w.v += (tv - w.v) * Math.min(1, dt * 6);
-      if(w.t <= 0){ isBitir(b); w.faz = 'bos'; w.hedef = null; } return; }
+      if(w.t <= 0){ isBitir(b); w.faz = 'bos'; w.hedef = null; if(Object.keys(b.hazir || {}).length && (depoToplam() < DEPO_KAP || siloToplam() < SILO_KAP)){ w.faz = 'git'; w.hedef = b.id; } } return; }
     if(w.faz === 'bos'){
       const sahipsiz = b => { const j = b.tarla.is.w; if(j == null) return true; const o = c.isci[j]; return !o || o.hedef !== b.id || (o.faz !== 'isgit' && o.faz !== 'calis'); };
       const isli = O.binalar.filter(b => b.tarla && b.tarla.is && sahipsiz(b)).sort((p, q) => Math.hypot(p.gx - w.u, p.gy - w.v) - Math.hypot(q.gx - w.u, q.gy - w.v))[0];
-      if(isli){ isli.tarla.is.w = i; w.hedef = isli.id; w.faz = 'isgit'; return; }
+      const tasiyici = i % 3 === 0 && (depoToplam() < DEPO_KAP || siloToplam() < SILO_KAP) && O.binalar.some(b => ciftlikMi(b) && Object.keys(b.hazir || {}).length);   // her 3 çiftçiden biri önce taşır (24 Ara: 12 çiftçi hep işteydi, ürün tarlada kalıyordu)
+      if(isli && !tasiyici){ isli.tarla.is.w = i; w.hedef = isli.id; w.faz = 'isgit'; return; }
       if(depoToplam() >= DEPO_KAP && siloToplam() >= SILO_KAP) return;
       const hedefli = new Set(c.isci.filter(x => x.faz === 'git').map(x => x.hedef));
       let en = null, ed = 1e9;
@@ -4613,6 +4614,13 @@ let OTOSAT_T = 0;
 
 /* aynı uyarı ekranda yanıp durmasın (sahip 24 Ara): aynı yazı 60 sn içinde ikinci kez gösterilmez */
 { const _ts = tost, son = {}; tost = function(m){ const k = String(m).replace(/\d+/g, '#'), n = Date.now(); if(son[k] && n - son[k] < 60000) return; son[k] = n; return _ts(m); }; }
+
+/* çiftlik Sv 5+: tarla ve hayvan ürünü bantla kendiliğinden depoya akar (24 Ara: 62 tarlada ürün birikmiş, 12 çiftçi yetişemiyordu) */
+let BANT_T = 0;
+{ const _ob = otoTik; otoTik = function(dt){ _ob(dt); BANT_T += dt; if(BANT_T < 2) return; BANT_T = 0;
+  try { if(csev() < 5) return; O.binalar.forEach(b => { if(!ciftlikMi(b) || !b.hazir) return;
+      Object.keys(b.hazir).forEach(k => { const bos = (TAHIL.includes(k) ? SILO_KAP - siloToplam() : 0) + DEPO_KAP - depoToplam(); const g = Math.min(b.hazir[k], Math.max(0, bos)); if(g <= 0) return;
+        depoya(k, g); b.hazir[k] -= g; if(!b.hazir[k]) delete b.hazir[k]; }); }); } catch(e){} }; }
 </script>
 <script>/* =========================================================
    AutoCity — CANLI TEST REHBERİ (yalnız yerel sunucuda ya da ?rehber=1 ile açılır)
