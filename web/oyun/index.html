@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr"><head><script>window.SURUM='202612241436'</script><meta charset="utf-8">
+<html lang="tr"><head><script>window.SURUM='202612241525'</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>AutoCity</title>
 <style>
@@ -4565,7 +4565,7 @@ function geriAlGoster(){ let d = document.getElementById('geriAl'); if(!d){ d = 
 (function(){ const d = document.createElement('div'); d.id = 'kalUyari';
   d.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:198px;z-index:55;display:none;border-radius:14px;padding:7px 14px;font:800 13px system-ui;background:#FFE0B2;color:#8a3b00;border:2px solid #F57C00;box-shadow:0 2px 8px #0003;cursor:pointer;white-space:nowrap';
   d.onclick = () => { if(typeof kamyonCagir === 'function') kamyonCagir(true); }; document.body.appendChild(d);
-  setInterval(() => { if(!O || !O.c) return; let m = '';
+  setInterval(() => { const yk = document.getElementById('yukleniyor'); if(!O || !O.c || (yk && yk.offsetParent !== null)){ d.style.display = 'none'; return; } let m = '';
     const birik = O.binalar.filter(b => b.tarla && Object.keys(b.hazir || {}).length).length;
     if(depoToplam() >= DEPO_KAP || siloToplam() >= SILO_KAP) m = '⚠️ Çiftlik deposu dolu · dokun: 🚚 kamyon çağır';
     else if(typeof ambarDolu === 'function' && ambarDolu()) m = '⚠️ Şehir ambarı dolu · Ambar\'dan ürün sat';
@@ -4578,8 +4578,11 @@ const GUNCEL_ADR = 'https://saglamkombiklima.github.io/arduino-atolyem-indir/web
 async function surumBak(){ if(!window.SURUM || /^file:/.test(location.href)) return; try {
   const r = await fetch(GUNCEL_ADR + '?t=' + Date.now(), {cache:'no-store'}); if(!r.ok) return; const h = await r.text();
   const m = h.slice(0, 400).match(/SURUM='(\d+)'/); if(!m || +m[1] <= +window.SURUM || h.length < 500000) return;
-  tost('🔄 Yeni sürüm geldi, yükleniyor…'); kaydet(); if(typeof iz === 'function') iz('guncelle', window.SURUM + '→' + m[1]);
-  setTimeout(() => { location.href = URL.createObjectURL(new Blob([h], {type:'text/html'})); }, 1500); } catch(e){} }
+  // 24 Ara: sayfayı kendisi yeniden açınca telefonda yükleme ekranında takıldı → yalnız haber verir, uygulama yeniden açılınca yeni sürüm gelir
+  kaydet(); if(typeof iz === 'function') iz('guncelle', window.SURUM + '→' + m[1]);
+  let d = document.getElementById('yeniSurum'); if(d) return; d = document.createElement('div'); d.id = 'yeniSurum';
+  d.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:8px;z-index:70;border-radius:14px;padding:8px 14px;font:800 13px system-ui;background:#2E9E5B;color:#fff;box-shadow:0 2px 8px #0004;text-align:center';
+  d.innerHTML = '🔄 Yeni sürüm hazır · uygulamayı kapatıp aç'; d.onclick = () => d.remove(); document.body.appendChild(d); } catch(e){} }
 setTimeout(surumBak, 20000); setInterval(surumBak, 180000);
 document.addEventListener('visibilitychange', () => { if(!document.hidden) surumBak(); });
 
