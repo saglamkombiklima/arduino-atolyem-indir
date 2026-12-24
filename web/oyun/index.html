@@ -2615,7 +2615,7 @@ function haritaGoc(o){ if(o.hv === 2) return o; const D = HARITA.kay, k = p => [
   o.hv = 2; return o; }
 function kaydet(){ if(!O) return; try{ O.t = Date.now(); localStorage.setItem(KAYIT, JSON.stringify(O)); }catch(e){} }
 
-const lv = () => { let l = 1; SEVIYE_XP.forEach((x, i) => { if(O.xp >= x) l = i + 1; }); return Math.min(l, SEVIYE_XP.length); };
+const lv = () => { let a = 0, b = SEVIYE_XP.length - 1; while(a < b){ const m = (a + b + 1) >> 1; if(O.xp >= SEVIYE_XP[m]) a = m; else b = m - 1; } return a + 1; };   // 1000 level: ikili arama
 let bolgeAcik = b => lv() >= BOLGE[b].lv;
 let binaAcik = t => lv() >= BINA[t].lv && (typeof ciftlikBinaAcik !== 'function' || ciftlikBinaAcik(t));
 /* harita seviyeyle büyür: Lv1'de eski şehir kadar (yarıçap 7), her 2 levelde bir halka açılır */
@@ -4223,6 +4223,177 @@ function ambarSat(k){ const n = Math.floor((O.ambar[k] || 0) / 2); if(n < 1) ret
       d.onclick = () => { if(confirm(`${URUN[k].ad}: yarısı (${Math.floor(O.ambar[k] / 2)}) satılsın mı?`)) ambarSat(k); }; });
     ic.insertAdjacentHTML('afterbegin', '<p class="satIp" style="font-size:12px;color:#456;margin:0 0 6px">Ürüne dokun: yarısını sat (dükkân fiyatının %60\'ı).</p>'); };
   ek(); const y = PANEL; if(y) PANEL = () => { y(); ek(); }; }; }
+</script>
+<script>/* AutoCity — 1000 levellik yol, çağlar, kilit eğrisi, iki mod (YOL-HARITASI.md, sahip onayı 24 Ara)
+   - İlk 20 levelin XP'si eskisiyle aynı (eski kayıtların leveli değişmez), sonra 1000'e kadar yavaşlayarak uzar.
+   - Binalar çağlara dağıtıldı. Eski kayıtta o an açık olan bina ve bölge açık kalır (O.eskiAcik).
+   - Ana ekranda bir kez mod seçilir: 🎮 Oyun  /  🔌 Oyun + Arduino Projelendirme (O.ardMod, sonra Atölye'den değişir). */
+for(let l = SEVIYE_XP.length + 1; l <= 1000; l++){ const d = Math.round(1300 * Math.pow((l - 1) / 20, 1.25)); SEVIYE_XP.push(SEVIYE_XP[SEVIYE_XP.length - 1] + d); }
+const CAG = [{l:1, ad:'Köy', e:'🏡'}, {l:16, ad:'Bahçe ve Orman', e:'🌳'}, {l:51, ad:'Elektrik', e:'⚡'}, {l:121, ad:'Liman', e:'⚓'},
+             {l:221, ad:'Gök', e:'✈️'}, {l:371, ad:'Akıllı Şehir', e:'🤖'}, {l:551, ad:'Otonom Sanayi', e:'🏭'}, {l:801, ad:'Yaşayan Şehir', e:'🌆'}];
+const cagOf = l => { let c = CAG[0]; CAG.forEach(x => { if(l >= x.l) c = x; }); return c; };
+
+/* yeni kilit levelleri (eski: veri.js). Atölye merkeze taşındı: Arduino dersleri erken başlar. */
+const YENI_LV = {ev:1, tarla:1, kumes:1, ahir:1, depo:1, degirmen:3, market:4, firin:5, bakkal:6, park:8, lojistik:10, ekambar:10,
+  yemf:12, manav:12, ocak:12, pastane:13, demirc:14, paketleme:14, kafe:15,
+  mandira:16, bahce:16, dokum:18, atolye:20, betonf:20, salca:22, orman:24, kereste:26, apart:30, camf:32, hirdavat:34, sanayidepo:35,
+  yagf:36, meyvesuyu:38, recelhane:40, yapimarket:42, aletf:45, tekstil:48,
+  gunes:51, biyogaz:55, trafo:60, ruzgar:65, elekt:70, elektronikmag:80, giyim:90, kontrol:100, liman:121, geri:140, hava:221};
+const YENI_BOLGE = {merkez:1, ciftlik:1, gida:3, maden:12, sanayi:16, enerji:51, liman:121, geri:140, hava:221};
+const ESKI_LV = {}, ESKI_BOLGE = {};
+Object.entries(YENI_LV).forEach(([t, l]) => { if(BINA[t]){ ESKI_LV[t] = BINA[t].lv; BINA[t].lv = l; } });
+Object.entries(YENI_BOLGE).forEach(([b, l]) => { if(BOLGE[b]){ ESKI_BOLGE[b] = BOLGE[b].lv; BOLGE[b].lv = l; } });
+if(BINA.atolye){ BINA.atolye.bolge = 'merkez'; BINA.atolye.mal = {}; BINA.atolye.ad = 'Arduino Atölyesi'; }
+EV_SV[2].lv = 20; EV_SV[3].lv = 30;
+
+/* eski kayıt: o an açık olan her şey açık kalır */
+function seviyeGoc(){ if(!O || O.lvGoc) return; const l = lv(); O.eskiAcik = {b:[], r:[]};
+  if(O.binalar.length > 6 || O.xp > 0){ Object.entries(ESKI_LV).forEach(([t, x]) => { if(x <= l && BINA[t].lv > l) O.eskiAcik.b.push(t); });
+    Object.entries(ESKI_BOLGE).forEach(([b, x]) => { if(x <= l && BOLGE[b].lv > l) O.eskiAcik.r.push(b); }); }
+  O.lvGoc = 1; }
+const eskiAcikMi = (k, t) => !!(O && O.eskiAcik && O.eskiAcik[k].includes(t));
+{ const _ba = binaAcik; binaAcik = t => _ba(t) || (eskiAcikMi('b', t) && (typeof ciftlikBinaAcik !== 'function' || ciftlikBinaAcik(t))); }
+{ const _ra = bolgeAcik; bolgeAcik = b => _ra(b) || eskiAcikMi('r', b); }
+
+/* görev zinciri: atölye ve Arduino kodu Köy çağının sonuna, ilk otomasyon ormandan sonra.
+   Oyun modunda "kod" görevi kendiliğinden geçilir. Eski kayıtlar görev ANAHTARIYLA taşınır, sıra kaymaz. */
+{ const sira = ['kur_atolye', 'kod', 'dik_kavak', 'kes_odun', 'oto', 'tamir'], bas = GOREV.findIndex(g => g.k === 'kur_atolye');
+  const eskiK = GOREV.map(g => g.k), al = sira.map(k => GOREV.find(g => g.k === k)).filter(Boolean);
+  for(let i = GOREV.length - 1; i >= 0; i--) if(sira.includes(GOREV[i].k)) GOREV.splice(i, 1);
+  GOREV.splice(bas, 0, ...al);
+  const kod = GOREV.find(g => g.k === 'kod'); if(kod){ kod.m = 'Atölyede ilk kodunu yaz'; kod.s = 'Bu şehirde her makine bir kodla çalışır evlat. Atölyeye gir, ilk dersi bitir: lamba kendi kendine yansın!'; }
+  const goc = () => { const c = C(); if(!c || c.gv >= 5) return; const k = eskiK[c.gorev]; if(k){ const n = GOREV.findIndex(g => g.k === k); if(n >= 0) c.gorev = n; } c.gv = 5; };   // anahtarla taşır: aşağıda eklenen Çağ 2 görevleri de hesaba girer
+  const atla = () => { const c = C(); if(c && !O.ardMod && GOREV[c.gorev] && GOREV[c.gorev].k === 'kod'){ c.gorev++; } };
+  const _gc = gorevCiz, _gk = gorevKontrol;
+  gorevCiz = function(){ goc(); atla(); return _gc(); }; gorevKontrol = function(){ goc(); atla(); return _gk(); }; }
+
+/* Çağ 2 (16–50) ve Çağ 3 girişi görevleri: ormandan sonra, ilk otomasyondan önce. Her biri bir zinciri açar. */
+{ const G2 = [
+  {k:'kur_ocak',       m:'Taş ocağı aç',          s:'Ev yapmak için taş lazım evlat. Taş Ocağı bölgesinde ocak aç.'},
+  {k:'kur_demirc',     m:'Demir madeni kur',       s:'Toprağın altında demir var. Çıkar onu, sanayi bekliyor.'},
+  {k:'kur_mandira',    m:'Mandıra kur',            s:'Süt bozulmadan peynire dönsün. Mandıra kur, bakkal peynir satsın.'},
+  {k:'kur_dokum',      m:'Dökümhane kur',          s:'Demiri ateşte çeliğe çevir. Çeliksiz traktör de yok, fabrika da.'},
+  {k:'kur_betonf',     m:'Beton santrali kur',     s:'Taş + çimento = beton. Beton olunca evler büyür.'},
+  {k:'kur_kereste',    m:'Kereste atölyesi kur',   s:'Odun kereste olsun; marangozdan inşaata herkes ister.'},
+  {k:'kur_apart',      m:'İlk apartmanı yap',      s:'Beton, cam, kereste... Hepsini topladın. Şimdi şehrin ilk apartmanı!'},
+  {k:'kur_camf',       m:'Cam fabrikası kur',      s:'Kum ateşte cam olur. Pencere, şişe, ekran... hepsi camdan.'},
+  {k:'kur_hirdavat',   m:'Hırdavat aç',            s:'Vida, çivi, kereste... Usta dediğin hırdavatsız olmaz.'},
+  {k:'kur_recelhane',  m:'Reçel atölyesi kur',     s:'Bahçenin elması kavanoza girsin. Kışın da tatlı olsun.'},
+  {k:'kur_aletf',      m:'Alet fabrikası kur',     s:'Çelikten alet yap. Madenci de çiftçi de alet ister.'},
+  {k:'kur_tekstil',    m:'Tekstil fabrikası kur',  s:'Pamuk iplik olur, iplik giysi. Şehir giyinsin!'},
+  {k:'kur_gunes',      m:'Güneş paneli kur',       s:'Yeni çağ evlat: Elektrik! Güneşten bedava enerji.'},
+  {k:'kur_elekt',      m:'Elektronik fabrikası kur', s:'Çelik + cam = devre kartı. Bütün otomasyonların beyni bu.'}];
+  const odul = (i) => ({para:200 + i * 60, cp:0});
+  const i = GOREV.findIndex(g => g.k === 'oto');
+  GOREV.splice(i, 0, ...G2.map((g, n) => Object.assign({n:1, o:odul(n)}, g)));
+}
+
+/* üst çubukta çağ adı; çağ değişince kutlama */
+{ const _a = arayuz; arayuz = function(){ _a(); const l = lv(), c = cagOf(l), e = $('#uLv'); if(e) e.textContent = `${l} · ${c.e} ${c.ad}`;
+  if(O.cagSon !== undefined && O.cagSon !== c.l && app){ tost(`${c.e} Yeni çağ: <b>${c.ad}</b>! Yeni bölgeler ve binalar açıldı.`); if(typeof ses === 'function') ses('tamam'); }
+  O.cagSon = c.l; }; }
+
+/* ana ekranda mod seçimi (bir kez) */
+function modSec(ard){ O.ardMod = !!ard; O.modSecildi = 1; const d = $('#modEkran'); if(d) d.remove(); iz('mod', ard ? 'arduino' : 'oyun'); kaydet(); arayuz();
+  tost(ard ? '🔌 Oyun + Arduino: otomasyonları kodla kuracaksın. Atölye Köy çağının sonunda açılır.' : '🎮 Oyun modu: otomasyonlar parça üretip kurulur. İstersen Atölye\'den Arduino moduna geçersin.'); }
+function modEkran(){ if(!O || O.modSecildi || $('#modEkran') || $('#profilEkran')) return;
+  const d = document.createElement('div'); d.id = 'modEkran';
+  d.style.cssText = 'position:fixed;inset:0;z-index:60;background:rgba(20,40,60,.72);display:flex;align-items:center;justify-content:center;padding:14px';
+  const k = (e, b, a, f, r) => `<button onclick="${f}" style="flex:1;min-width:140px;border:0;border-radius:18px;padding:16px 10px;background:${r};color:#fff;font:inherit;box-shadow:0 5px 0 rgba(0,0,0,.25);cursor:pointer"><div style="font-size:42px">${e}</div><b style="font-size:19px">${b}</b><div style="font-size:13px;opacity:.92;margin-top:6px">${a}</div></button>`;
+  d.innerHTML = `<div style="background:#fff;border-radius:22px;padding:16px;max-width:460px;width:100%;text-align:center"><h2 style="margin:4px 0 4px">Nasıl oynamak istersin?</h2>
+    <p style="font-size:13px;color:#456;margin:0 0 12px">Şehrin aynı kalır, sonra Atölye'den değiştirebilirsin.</p><div style="display:flex;gap:10px;flex-wrap:wrap">
+    ${k('🎮', 'Oyun', 'Şehrini kur, üret, sat. Otomasyonlar ödülle açılır.', 'modSec(0)', '#2E9E5B')}
+    ${k('🔌', 'Oyun + Arduino', 'Aynı şehir; otomasyonları kendin kodlarsın. Sanal kart, istersen gerçek kart.', 'modSec(1)', '#1F6FB2')}</div></div>`;
+  document.body.appendChild(d); }
+addEventListener('load', () => setTimeout(() => { try { seviyeGoc(); arayuz(); gorevCiz(); } catch(e){} }, 1300));
+setInterval(() => { try { modEkran(); } catch(e){} }, 2000);
+/* traktör çelik ister; çelik Dökümhane (Lv18) ile gelir: "Traktör al" görevi Dökümhaneden sonraya (oto-oyuncu bulgusu) */
+{ const i = GOREV.findIndex(g => g.k === 'tasima2'); if(i >= 0){ const [t] = GOREV.splice(i, 1); GOREV.splice(GOREV.findIndex(g => g.k === 'kur_dokum') + 1, 0, t); } }
+/* son görev sırası: her görev, istediği bina açıldığında gelir (kilit levellerine göre). Bilinmeyen görevler sona eklenir. */
+{ const SIRA = ['bic_bugday', 'kur_kumes', 'kamyon', 'tasima1', 'kur_degirmen', 'karga', 'kur_ahir', 'sut', 'kuyu', 'ek_domates', 'tilki',
+    'kur_lojistik', 'kur_bakkal', 'satis', 'csev', 'kur_ocak', 'kur_demirc', 'kur_mandira', 'dik_elma', 'topla_elma', 'kur_dokum', 'tasima2',
+    'kur_atolye', 'kod', 'kur_betonf', 'dik_kavak', 'kes_odun', 'kur_kereste', 'kur_apart', 'kur_camf', 'kur_hirdavat', 'kur_recelhane',
+    'kur_aletf', 'kur_tekstil', 'kur_gunes', 'kur_elekt', 'oto', 'tamir'];
+  const yeni = SIRA.map(k => GOREV.find(g => g.k === k)).filter(Boolean), kalan = GOREV.filter(g => !SIRA.includes(g.k));
+  GOREV.length = 0; GOREV.push(...yeni, ...kalan); }
+</script>
+<script>/* AutoCity — Arduino dersleri (YOL-HARITASI.md bölüm 2, Çağ 1: Tarım)
+   Her ders 4 adım: 1 Kod (boşluğu doldur) → 2 Şema (doğru parçayı seç) → 3 Pin (kabloyu doğru pine tak) → 4 Dene (sensörü kaydır, sonucu gör).
+   Ders Arduino Atölyesi'nde açılır. Bitince: ⭐, "kod" görevi sayılır; dersin otomasyonu varsa Arduino modunda
+   Nuri Dede parçalarını hediye eder ve otomasyon kurulur. Dersler sırayla açılır. Sonraki çağların dersleri ileride eklenecek. */
+const DERS = [
+  {k:'fener', cag:1, ad:'Yanıp sönen çiftlik feneri', e:'🏮', kavram:'digitalWrite + delay',
+    kod:['void loop() {', '  digitalWrite(9, HIGH);   // fener yanar', '  ___', '  digitalWrite(9, LOW);    // fener söner', '  delay(500);', '}'],
+    sec:['delay(500);', 'analogRead(A0);', 'digitalWrite(9, LOW);'], dogru:0, ipucu:'Fener yandıktan sonra biraz BEKLEMELİ, yoksa göz göremez. delay = bekle.',
+    parcalar:['💡 LED', '🌡️ Sıcaklık sensörü', '💧 Su pompası'], parca:0, parcaSoru:'Fenerin ışığı hangi parça?',
+    pin:{ne:'LED\'in uzun bacağı (+), 220Ω direnç ile', sec:['9', 'A0', 'GND'], dogru:0, ipucu:'Kodda digitalWrite(9, ...) yazıyor: kablo 9 numaraya.'},
+    dene:{ad:'Bekleme (delay)', max:1500, min:100, birim:' ms', basla:500}},
+  {k:'isik', cag:1, ad:'Akşam kendi yanan lamba', e:'💡', kavram:'analogRead + if', oto:'isik',
+    parcalar:['🌗 LDR ışık sensörü', '💧 Su pompası', '🔊 Buzzer'], parca:0, parcaSoru:'Havanın karardığını hangi parça anlar?',
+    pin:{ne:'LDR\'nin orta ucu (10k direnç ile)', sec:['A0', '9', '7'], dogru:0, ipucu:'Sensör sayı okur: analogRead(A0). Analog pinler A ile başlar.'}},
+  {k:'vana', cag:1, ad:'Susayan tarla', e:'🚰', kavram:'if + karşılaştırma (>)', oto:'vana',
+    parcalar:['🌱 Toprak nem sensörü', '💡 LED', '⚙️ Servo motor'], parca:0, parcaSoru:'Toprağın kuru olduğunu hangi parça ölçer?',
+    pin:{ne:'Nem sensörünün sinyal (AO) ucu', sec:['A1', 'A0', '13'], dogru:0, ipucu:'Kodda analogRead(A1) yazıyor.'}},
+];
+/* sensörlü dersler kodunu ve denemesini otomasyon kod görevinden alır */
+DERS.forEach(D => { if(!D.oto) return; const G = ARD_GOREV[D.oto]; D.kod = G.kod; D.sec = G.sec; D.dogru = G.dogru; D.ipucu = G.ipucu;
+  D.dene = {ad:G.ad, max:G.max, min:0, birim:G.birim, basla:Math.round(G.max * 0.2), calis:G.calis, cikis:G.cikis}; });
+
+/* nem sensörü düzeltmesi (ekip bulgusu): yaygın modüllerde KURU toprak BÜYÜK sayı verir */
+Object.assign(ARD_GOREV.vana, {kod:['int nem = analogRead(A1);   // kuru toprak: BÜYÜK sayı', 'if (___) {', '  digitalWrite(VANA, HIGH);   // vanayı aç', '} else {', '  digitalWrite(VANA, LOW);    // kapat', '}'],
+  sec:['nem > 600', 'nem < 600', 'nem == 0'], calis:v => v > 600, ipucu:'Toprak KURUYKEN sulanmalı. Bu sensörde kuru toprak BÜYÜK sayı verir.'});
+{ const D = DERS.find(d => d.k === 'vana'); D.kod = ARD_GOREV.vana.kod; D.sec = ARD_GOREV.vana.sec; D.ipucu = ARD_GOREV.vana.ipucu; D.dene.calis = ARD_GOREV.vana.calis; }
+ardTik = function(){ if(!ardMod() || !kartCanli()) return; const d = ARD.deger;
+  if(d.NEM != null && otoAktif('vana') && typeof KANAL !== 'undefined') O.binalar.forEach(b => { if(KANAL.bagli.has(b.id)) b.akis = d.NEM > 600 ? 3 : 0; });
+  if(d.SU != null && otoAktif('yemlik')) O.binalar.forEach(b => { if(b.su != null && d.SU < 300) b.su = Math.min(100, b.su + 5); }); };
+
+const dersBitti = k => !!(O.ders && O.ders[k]);
+const dersAcik = i => i === 0 || dersBitti(DERS[i - 1].k);
+let DS = null;   // {i, adim, secim, parca, pin, deger, sira}
+const kacis = t => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+
+function dersListe(){ panel('📘 Arduino dersleri', `<p class="bilgi" style="font-size:13px">Her ders: <b>Kod → Şema → Pin → Dene</b>. Bitirince yıldız; Arduino modunda otomasyon da açılır.</p>` +
+  DERS.map((D, i) => { const ok = dersBitti(D.k), ac = dersAcik(i);
+    return `<button class="insa ${ac ? '' : 'kilit'}" ${ac ? `onclick="dersAc(${i})"` : 'disabled'} style="text-align:left"><b>${D.e} ${i + 1}. ${D.ad}</b><small>${ok ? '✓ Bitti' : ac ? D.kavram : '🔒 Önceki dersi bitir'}${D.oto ? ` · açar: ${OTO[D.oto].e} ${OTO[D.oto].ad}` : ''}</small></button>`; }).join('')
+  + `<p style="font-size:12px;color:#567">Sonraki çağların dersleri (servo, millis, mesafe sensörü…) şehir büyüdükçe gelecek.</p>`); iz('ders liste'); }
+
+function dersAc(i){ const D = DERS[i]; DS = {i, adim:dersBitti(D.k) ? 3 : 0, secim:null, parca:null, pin:null, deger:D.dene.basla, sira:[0, 1, 2].sort(() => Math.random() - 0.5)};
+  const f = () => dersCiz(); panel(`${D.e} ${D.ad}`, '', f); f(); iz('ders', D.k); }
+
+function dersCiz(){ const D = DERS[DS.i], A = DS.adim, ic = $('#pIc'); if(!ic) return;
+  const yol = ['Kod', 'Şema', 'Pin', 'Dene'].map((a, n) => `<span style="flex:1;text-align:center;padding:4px 0;border-radius:8px;font-size:12px;font-weight:800;background:${n < A ? '#2E9E5B' : n === A ? '#1F6FB2' : '#dfe6ea'};color:${n <= A ? '#fff' : '#567'}">${n + 1} ${a}</span>`).join('');
+  let h = `<div style="display:flex;gap:4px;margin-bottom:8px">${yol}</div>`;
+  const dugme = (i, yazi, sec, f, mono) => `<button class="go" style="box-shadow:none;margin:3px 0;${mono ? 'font-family:monospace;font-size:14px;' : ''}background:${sec === i ? '#E0352B' : '#1F6FB2'}" onclick="${f}(${i})">${kacis(yazi)}</button>`;
+  if(A === 0){ const s = DS.secim, bos = s == null ? '<b style="background:#FDD835;color:#16273f;border-radius:4px;padding:0 6px">___</b>' : `<b style="color:#FF8A80">${kacis(D.sec[s])}</b>`;
+    const kod = D.kod.map(l => l.includes('___') ? kacis(l).replace('___', bos) : kacis(l).replace(/(\/\/.*)$/, '<i style="color:#7f9bb3">$1</i>')).join('\n');
+    h += `<pre style="background:#16273f;color:#e8eef0;border-radius:12px;padding:10px;font-size:13px;line-height:1.5;white-space:pre-wrap;margin:0">${kod}</pre><p style="margin:8px 0 4px;font-weight:800">Boşluğa hangi satır gelir?</p>`
+      + DS.sira.map(i => dugme(i, D.sec[i], s, 'dersKod', 1)).join('') + (s != null ? `<p class="kotu">Olmadı. İpucu: ${D.ipucu}</p>` : ''); }
+  else if(A === 1){ h += `<p style="font-weight:800;margin:4px 0">🔧 Şema: ${D.parcaSoru}</p>` + DS.sira.map(i => dugme(i, D.parcalar[i], DS.parca, 'dersParca')).join('')
+      + (DS.parca != null ? '<p class="kotu">Bu parça o işi yapmaz, bir daha dene.</p>' : ''); }
+  else if(A === 2){ h += `<p style="font-weight:800;margin:4px 0">🔌 Kabloyu tak: ${D.pin.ne}</p><div style="display:flex;gap:6px">` + D.pin.sec.map((p, i) => `<button class="go" style="flex:1;box-shadow:none;font-size:18px;background:${DS.pin === i ? '#E0352B' : '#455A64'}" onclick="dersPin(${i})">${p}</button>`).join('') + '</div>'
+      + (DS.pin != null ? `<p class="kotu">Yanlış pin. İpucu: ${D.pin.ipucu}</p>` : ''); }
+  else { const v = DS.deger, Z = D.dene;
+    h += `<p class="iyi" style="margin:4px 0">✓ Kod, şema ve kablo hazır. Şimdi dene:</p><label style="display:block;font-weight:700">${Z.ad}: <b>${v}${Z.birim}</b></label>
+      <input type="range" min="${Z.min}" max="${Z.max}" value="${v}" style="width:100%" oninput="DS.deger=+this.value;dersCiz()">`;
+    if(D.k === 'fener') h += `<div style="text-align:center;padding:10px"><span style="display:inline-block;width:44px;height:44px;border-radius:50%;background:#FFD54F;box-shadow:0 0 22px #FFB300;animation:fenerYan ${v * 2}ms steps(1) infinite"></span><div style="font-size:13px;color:#567">Fener ${v} ms yanık, ${v} ms sönük</div></div>`;
+    else { const on = Z.calis(v); h += `<div style="font-size:18px;font-weight:800;text-align:center;padding:8px;border-radius:12px;margin:4px 0;background:${on ? '#DFF3E6' : '#eef1f4'}">${on ? Z.cikis[0] : Z.cikis[1]}</div>`; }
+    h += dersBitti(D.k) ? `<p class="iyi">✓ Bu dersi bitirdin.</p>${DERS[DS.i + 1] ? `<button class="go" onclick="dersAc(${DS.i + 1})">Sonraki ders →</button>` : ''}` : `<button class="go" onclick="dersBitir()">✅ Çalıştı! Dersi bitir</button>`;
+    if(D.oto) h += `<details style="margin-top:6px"><summary style="cursor:pointer;font-weight:700">📋 Gerçek karta yüklenecek kod</summary><pre style="background:#f4f7f9;border-radius:10px;padding:8px;font-size:12px;white-space:pre-wrap">${kacis(ardTamKod(D.oto))}</pre></details>`; }
+  ic.innerHTML = h; }
+function dersKod(i){ const D = DERS[DS.i]; if(i === D.dogru){ DS.adim = 1; DS.sira = [0, 1, 2].sort(() => Math.random() - 0.5); ses && ses('tamam'); } else DS.secim = i; dersCiz(); }
+function dersParca(i){ const D = DERS[DS.i]; if(i === D.parca){ DS.adim = 2; ses && ses('tamam'); } else DS.parca = i; dersCiz(); }
+function dersPin(i){ const D = DERS[DS.i]; if(i === D.pin.dogru){ DS.adim = 3; ses && ses('tamam'); } else DS.pin = i; dersCiz(); }
+function dersBitir(){ const D = DERS[DS.i]; if(!O.ders) O.ders = {}; if(O.ders[D.k]) return; O.ders[D.k] = 1; O.xp += 40; say('kod'); say('ders_' + D.k); iz('ders bitti', D.k);
+  let m = `🎓 ${D.ad} bitti! +40 ⭐`;
+  if(D.oto){ if(!O.ardCoz) O.ardCoz = {}; O.ardCoz[D.oto] = 1;
+    if(ardMod() && !otoKurulu(D.oto)){ Object.entries(OTO[D.oto].parca).forEach(([p, n]) => { O.ambar[p] = (O.ambar[p] || 0) + n; }); const once = otoKurulu(D.oto); otoKur(D.oto);
+      m += otoKurulu(D.oto) && !once ? ` · 👴 Nuri Dede parçaları hediye etti: ${OTO[D.oto].e} ${OTO[D.oto].ad} kuruldu!` : ' · Parçalar ambarda; otomasyon sınırı dolu (Kontrol Merkezi gerekir).'; } }
+  tost(m); kaydet(); arayuz(); dersCiz(); }
+
+/* Atölye halkasına "Dersler" düğmesi; kod görevine dokununca dersler açılır */
+{ const _he = halkaEylem; halkaEylem = function(b, gx, gy){ const L = _he(b, gx, gy); if(b && b.t === 'atolye' && bitti(b)) L.unshift({e:'📘', ad:'Dersler', f:() => dersListe(), kirmizi:!DERS.every(d => dersBitti(d.k))}); return L; }; }
+{ const _gg = gorevGit; gorevGit = function(i){ const G = GOREV[i]; if(G && G.k === 'kod'){ const a = O.binalar.find(b => b.t === 'atolye' && bitti(b)); if(a) return dersListe(); } return _gg(i); }; }
+{ const st = document.createElement('style'); st.textContent = '@keyframes fenerYan{0%{opacity:1}50%{opacity:.12}}'; document.head.appendChild(st); }
 </script>
 <script>/* =========================================================
    AutoCity — CANLI TEST REHBERİ (yalnız yerel sunucuda ya da ?rehber=1 ile açılır)
