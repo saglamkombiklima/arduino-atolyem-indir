@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr"><head><script>window.SURUM='202612241401'</script><meta charset="utf-8">
+<html lang="tr"><head><script>window.SURUM='202612241410'</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>AutoCity</title>
 <style>
@@ -4460,14 +4460,14 @@ function asansorKur(b, R){ if(R.asansor || !bitti(b)) return; const g = new PIXI
   R.asansor = g; CANLA.push({tip:'asansor', g, kafes, b, t:Math.random() * 6}); }
 
 function canlandir(dt, zaman){
-  O.binalar.forEach(b => { const R = SPR[b.id]; if(!R || !R.s || R.s.destroyed) return; const B = BINA[b.t];
+  O.binalar.forEach(b => { try { const R = SPR[b.id]; if(!R || !R.s || R.s.destroyed) return; const B = BINA[b.t];
     if(R.by == null) R.by = Math.abs(R.s.scale.y);
     const calisiyor = bitti(b) && B.tarif && b.il != null && b.dur !== 'girdi' && b.dur !== 'ag';
     R.s.scale.y = R.by * (calisiyor ? 1 + 0.018 * Math.sin(zaman * 5 + b.id) : 1);
     const hz = Object.entries(b.hazir || {}); const top = hz.reduce((a, [, n]) => a + n, 0);
     if(R.hz != null && top > R.hz && hz.length) urunKay(b, hz[hz.length - 1][0]); R.hz = top;
     if(calisiyor && B.bolge !== 'sanayi' && BACA[binaImg(b, 5)] && Math.random() < 0.08) bacaDuman(b, R);
-    });   // sarı asansör kaldırıldı (sahip notu 24 Ara): yerine maden ağzındaki raydan vagon girip çıkacak (yapılacak)
+    } catch(e){} });   // sarı asansör kaldırıldı (sahip notu 24 Ara): yerine maden ağzındaki raydan vagon girip çıkacak (yapılacak)
   for(let i = CANLA.length - 1; i >= 0; i--){ const c = CANLA[i]; c.t += dt;
     if(c.g.destroyed){ CANLA.splice(i, 1); continue; }
     if(c.tip === 'kay'){ const f = Math.min(1, c.t / 1.3); c.g.x = c.x0 + (c.x1 - c.x0) * f; c.g.y = c.y0 + (c.y1 - c.y0) * f - Math.sin(f * Math.PI) * 6; c.g.alpha = f > 0.8 ? (1 - f) * 5 : 1;
@@ -4479,10 +4479,11 @@ function canlandir(dt, zaman){
 
 /* dönen kanatlar (sahip notu 24 Ara: "rüzgâr gülleri dönmüyor"): 3 kare döngü, rüzgâr santrali ve değirmen */
 const KANAT_T = new Set(['ruzgar', 'degirmen']);
-function kanatDondur(zaman){ O.binalar.forEach(b => { if(!KANAT_T.has(binaImg(b, 5)) || asama(b) !== 5) return; const R = SPR[b.id]; if(!R || !R.s || R.s.destroyed) return;
+let KANAT_HATA = 0;
+function kanatDondur(zaman){ O.binalar.forEach(b => { try { if(!KANAT_T.has(BINA[b.t] && BINA[b.t].img) && !KANAT_T.has(b.t)) return; if(asama(b) !== 5) return; const R = SPR[b.id]; if(!R || !R.s || R.s.destroyed) return;
   const tx0 = R.s.texture; if(!R.kanat || ![R.kanat.t0, R.kanat.t1, R.kanat.t2].includes(tx0)){ const on = binaImg(b, 5) + '-5';
       const k = Object.keys(OG).find(x => x.startsWith(on) && !x.includes('~') && TX[x] === tx0); if(!k || !OG[k + '~k1']) return; R.kanat = {t0:TX[k], t1:TX[k + '~k1'], t2:TX[k + '~k2']}; }
-  const hiz = b.t === 'ruzgar' ? 9 : 5, f = Math.floor(zaman * hiz + b.id) % 3; R.s.texture = R.kanat['t' + f]; }); }
+  const hiz = b.t === 'ruzgar' ? 9 : 5, f = Math.floor(zaman * hiz + b.id) % 3; R.s.texture = R.kanat['t' + f]; } catch(e){ if(!KANAT_HATA++ && typeof iz === 'function') iz('HATA', 'kanat ' + b.t + ': ' + e.message); } }); }
 { const _g2 = gorselGuncelle; gorselGuncelle = function(t){ _g2(t); try { kanatDondur(t); } catch(e){} }; }
 </script>
 <script>/* AutoCity — sahip notları 24 Ara öğle:
@@ -4581,6 +4582,15 @@ async function surumBak(){ if(!window.SURUM || /^file:/.test(location.href)) ret
   setTimeout(() => { location.href = URL.createObjectURL(new Blob([h], {type:'text/html'})); }, 1500); } catch(e){} }
 setTimeout(surumBak, 20000); setInterval(surumBak, 180000);
 document.addEventListener('visibilitychange', () => { if(!document.hidden) surumBak(); });
+
+/* şehir aç kalmasın: mısır, üzüm, armut, meyve suyu, reçel, hoşaf, salça da yemek sayılır (buğday hâlâ son çare) */
+['misir', 'uzum', 'armut', 'meyvesuyu', 'recel', 'hosaf', 'elmasuyu', 'uzumsuyu', 'salca'].forEach(k => { if(URUN[k] && !YEMEK.includes(k)) YEMEK.splice(YEMEK.indexOf('bugday'), 0, k); });
+/* ambar dolunca üretim durmasın: her 30 sn'de en çok biriken ürünün %20'si piyasa fiyatının %60'ına kendiliğinden satılır */
+let OTOSAT_T = 0;
+{ const _ot2 = otoTik; otoTik = function(dt){ _ot2(dt); OTOSAT_T += dt; if(OTOSAT_T < 30) return; OTOSAT_T = 0;
+  try { if(ambarToplam() < O.kap * 0.97) return; const [k, n] = Object.entries(O.ambar).filter(([k]) => URUN[k] && !YEMEK.includes(k) || ['bugday', 'misir'].includes(k)).sort((a, b) => b[1] - a[1])[0] || [];
+    if(!k || n < 10) return; const s = Math.floor(n * 0.2), para = s * Math.max(1, Math.round((URUN[k].d || 5) * 0.6)); dus({[k]:s}); O.para += para;
+    tost(`📦 Ambar doluydu: ${s} ${URUN[k].e} satıldı (+${para} 💰)`); arayuz(); } catch(e){} }; }
 </script>
 <script>/* =========================================================
    AutoCity — CANLI TEST REHBERİ (yalnız yerel sunucuda ya da ?rehber=1 ile açılır)
