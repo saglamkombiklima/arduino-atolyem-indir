@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr"><head><script>window.SURUM='202612241630'</script><meta charset="utf-8">
+<html lang="tr"><head><script>window.SURUM='202612241638'</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>AutoCity</title>
 <style>
@@ -2675,7 +2675,7 @@ function tik(dt){
     b.bekle += dt; if(b.bekle >= 8){ topla(b, false); b.bekle = 0; } });
   // evler yer: her 30 sn her ev 1 yemek
   O.yemT += dt; if(O.yemT >= 30){ O.yemT = 0; let ac = 0;
-    O.binalar.filter(b => BINA[b.t].nufus && bitti(b)).forEach(() => { const y = YEMEK.find(k => (O.ambar[k] || 0) > 0); if(y) dus({[y]:1}); else ac++; });
+    O.binalar.filter(b => BINA[b.t].nufus && bitti(b)).forEach(() => { const y = YEMEK.find(k => (O.ambar[k] || 0) > 0); if(y) dus({[y]:1}); else { const c = typeof C === 'function' ? C() : null, D = c && [c.depo, c.silo].find(D => D && YEMEK.some(k => D[k] > 0)); if(D){ const k = YEMEK.find(k => D[k] > 0); D[k]--; if(!D[k]) delete D[k]; } else ac++; } });
     O.aclik = ac > 0 ? 1 : 0; }
   // vergi: her 20 sn nüfus × mutluluk
   O.vergiT += dt; if(O.vergiT >= 20){ O.vergiT = 0; const k = Math.round(S.calisan * 0.6 * (0.5 + S.mutlu / 100)); O.para += k; }
@@ -3272,11 +3272,20 @@ function kamyonHazirla(){
   const A = ambarB(), n = Math.min(KAM_MAX, (csev() >= 9 ? 2 : 1) + (c.ekKam || 0));
   while(c.kam.length < n){ const [u, v] = kamEv(A, c.kam.length); c.kam.push({u, v, faz:'park', yol:null, i:0, f:0, yuk:{}, bek:0}); }
 }
+/* kamyon yalnız yol karolarından gider (sahip notu 24 Ara: "kamyonlar kayboluyor" — binaların içinden geçip arkasında kayboluyordu) */
+function kamRota(bas, A, B, son){ try { const yk = (x, y) => x >= 0 && y >= 0 && x < HARITA.n && y < HARITA.n && yolMu(x, y), D4 = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const hedef = new Set(D4.map(([a, b]) => [B.gx + a, B.gy + b]).filter(([x, y]) => yk(x, y)).map(p => p + ''));
+    const q = D4.map(([a, b]) => [A.gx + a, A.gy + b]).filter(([x, y]) => yk(x, y)); if(!q.length || !hedef.size) return null;
+    const onc = {}; q.forEach(p => onc[p + ''] = null);
+    while(q.length){ const p = q.shift(), k = p + '';
+      if(hedef.has(k)){ const yol = []; let z = k; while(z != null){ yol.unshift(z.split(',').map(Number)); z = onc[z]; } return [bas, ...yol, son]; }
+      D4.forEach(([a, b]) => { const n = [p[0] + a, p[1] + b]; if(!(n + '' in onc) && yk(n[0], n[1])){ onc[n + ''] = k; q.push(n); } }); }
+  } catch(e){} return null; }
 function kamyonCagir(el){
   const c = C(), d = depoB(), A = ambarB(); if(!hepsiToplam()) return el && tost('Depo ve silo boş: önce ürün toplansın.');
   const k = c.kam.findIndex(m => m.faz === 'park'); if(k < 0) return el && tost('🚚 Kamyon zaten yolda.');
   const m = c.kam[k], o = HARITA.orta;
-  m.yol = [[m.u, m.v], [A.gx + 0.5, A.gy], [o, A.gy], [o, d.gy], [d.gx + 0.5, d.gy], [d.gx + 0.22, d.gy - 0.2 + (k % 2) * 0.4]]; m.i = 0; m.f = 0; m.faz = 'gel'; m.ev = k;
+  m.yol = kamRota([m.u, m.v], A, d, [d.gx + 0.22, d.gy - 0.2 + (k % 2) * 0.4]) || [[m.u, m.v], [A.gx + 0.5, A.gy], [o, A.gy], [o, d.gy], [d.gx + 0.5, d.gy], [d.gx + 0.22, d.gy - 0.2 + (k % 2) * 0.4]]; m.i = 0; m.f = 0; m.faz = 'gel'; m.ev = k;
   if(el){ say('kamyon'); tost('🚚 Kamyon ambardan çıktı, çiftlik deposuna gidiyor.'); panelKapat(); }
 }
 function kamyonTik(dt){
@@ -3286,7 +3295,7 @@ function kamyonTik(dt){
   c.kam.forEach((m, k) => {
     if(m.faz === 'park') return;
     if(m.faz === 'yukle'){ m.bek -= dt; if(m.bek <= 0){ let kap = KAM_YUK; [c.silo || {}, c.depo].forEach(D => Object.keys(D).forEach(u => { const n = Math.min(kap, D[u]); if(n <= 0) return; m.yuk[u] = (m.yuk[u] || 0) + n; D[u] -= n; kap -= n; if(!D[u]) delete D[u]; }));
-      const A = ambarB(), o = HARITA.orta; m.yol = [[m.u, m.v], [m.u + 0.28, m.v], [o, m.v], [o, A.gy], [A.gx + 0.5, A.gy], kamEv(A, k)]; m.i = 0; m.f = 0; m.faz = 'don'; } return; }
+      const A = ambarB(), o = HARITA.orta; m.yol = kamRota([m.u, m.v], depoB() || {gx:Math.round(m.u), gy:Math.round(m.v)}, A, kamEv(A, k)) || [[m.u, m.v], [m.u + 0.28, m.v], [o, m.v], [o, A.gy], [A.gx + 0.5, A.gy], kamEv(A, k)]; m.i = 0; m.f = 0; m.faz = 'don'; } return; }
     const p0 = m.yol[m.i], p1 = m.yol[m.i + 1], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]) || 0.01;
     m.f += dt * KAM_HIZ / L;
     if(m.f >= 1){ m.f = 0; m.i++; }
@@ -4481,10 +4490,13 @@ function canlandir(dt, zaman){
 /* dönen kanatlar (sahip notu 24 Ara: "rüzgâr gülleri dönmüyor"): 3 kare döngü, rüzgâr santrali ve değirmen */
 const KANAT_T = new Set(['ruzgar', 'degirmen']);
 let KANAT_HATA = 0;
-function kanatDondur(zaman){ O.binalar.forEach(b => { try { if(!KANAT_T.has(BINA[b.t] && BINA[b.t].img) && !KANAT_T.has(b.t)) return; if(asama(b) !== 5) return; const R = SPR[b.id]; if(!R || !R.s || R.s.destroyed) return;
-  const tx0 = R.s.texture; if(!R.kanat || ![R.kanat.t0, R.kanat.t1, R.kanat.t2].includes(tx0)){ const on = binaImg(b, 5) + '-5';
-      const k = Object.keys(OG).find(x => x.startsWith(on) && !x.includes('~') && TX[x] === tx0); if(!k || !OG[k + '~k1']) return; R.kanat = {t0:TX[k], t1:TX[k + '~k1'], t2:TX[k + '~k2']}; }
-  const hiz = b.t === 'ruzgar' ? 9 : 5, f = Math.floor(zaman * hiz + b.id) % 3; R.s.texture = R.kanat['t' + f]; } catch(e){ if(!KANAT_HATA++ && typeof iz === 'function') iz('HATA', 'kanat ' + b.t + ': ' + e.message); } }); }
+function kanatDondur(zaman){ let aday = 0, don = 0, neden = ''; O.binalar.forEach(b => { try { const img = binaImg(b, 5); if(!KANAT_T.has(img) && !KANAT_T.has(b.t)) return; aday++;
+  if(asama(b) !== 5){ neden = 'asama' + asama(b); return; } const R = SPR[b.id]; if(!R || !R.s || R.s.destroyed){ neden = 'spr'; return; }
+  let k = img + '-5' + (b.yon >= 2 && OG[img + '-5a'] ? 'a' : ''); if(GECE && OG[k + '-gece']) k += '-gece';
+  if(!OG[k + '~k1'] || !OG[k + '~k2']){ neden = 'kare yok ' + k; return; }
+  const hiz = b.t === 'ruzgar' ? 9 : 5, f = Math.floor(zaman * hiz + b.id) % 3; R.s.texture = TX[f ? k + '~k' + f : k]; R.asama = 5; R.gece = GECE; don++;
+  } catch(e){ if(!KANAT_HATA++ && typeof iz === 'function') iz('HATA', 'kanat ' + b.t + ': ' + e.message); } });
+  if(!kanatDondur.r && zaman > 20){ kanatDondur.r = 1; if(typeof iz === 'function') iz('kanat', aday + ' aday, ' + don + ' dönüyor ' + neden); } }
 { const _g2 = gorselGuncelle; gorselGuncelle = function(t){ _g2(t); try { kanatDondur(t); } catch(e){} }; }
 </script>
 <script>/* AutoCity — sahip notları 24 Ara öğle:
@@ -4592,12 +4604,15 @@ document.addEventListener('visibilitychange', () => { if(!document.hidden) surum
 /* ambar dolunca üretim durmasın: her 30 sn'de en çok biriken ürünün %20'si piyasa fiyatının %60'ına kendiliğinden satılır */
 let OTOSAT_T = 0;
 { const _ot2 = otoTik; otoTik = function(dt){ _ot2(dt); OTOSAT_T += dt; if(OTOSAT_T < 10) return; OTOSAT_T = 0;
-  try { if(ambarToplam() < O.kap * 0.97) return;
+  try { if(ambarToplam() < O.kap * (O.aclik ? 0.8 : 0.9)) return;
     // en çok biriken ürün satılır; yemekten en az 40, inşaat malzemesinden en az 20 kalır
     const kalsin = k => YEMEK.includes(k) ? 40 : 20;
-    const [k, n] = Object.entries(O.ambar).filter(([k, n]) => URUN[k] && n - kalsin(k) >= 10).sort((a, b) => (b[1] - kalsin(b[0])) - (a[1] - kalsin(a[0])))[0] || [];
+    const [k, n] = Object.entries(O.ambar).filter(([k, n]) => URUN[k] && n - kalsin(k) >= 10 && !(O.aclik && YEMEK.includes(k))).sort((a, b) => (b[1] - kalsin(b[0])) - (a[1] - kalsin(a[0])))[0] || [];
     if(!k) return; const s = Math.max(10, Math.floor((n - kalsin(k)) * 0.3)), para = s * Math.max(1, Math.round((URUN[k].d || 5) * 0.6)); dus({[k]:s}); O.para += para;
     if(!(Date.now() - (otoTik.st || 0) < 20000)){ otoTik.st = Date.now(); tost(`📦 Ambar doluydu: ${s} ${URUN[k].e} satıldı (+${para} 💰)`); } arayuz(); } catch(e){} }; }
+
+/* aynı uyarı ekranda yanıp durmasın (sahip 24 Ara): aynı yazı 60 sn içinde ikinci kez gösterilmez */
+{ const _ts = tost, son = {}; tost = function(m){ const k = String(m).replace(/\d+/g, '#'), n = Date.now(); if(son[k] && n - son[k] < 60000) return; son[k] = n; return _ts(m); }; }
 </script>
 <script>/* =========================================================
    AutoCity — CANLI TEST REHBERİ (yalnız yerel sunucuda ya da ?rehber=1 ile açılır)
