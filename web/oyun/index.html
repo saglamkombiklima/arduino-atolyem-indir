@@ -3136,7 +3136,7 @@ function ciftlikHazirla(){
   const n = isciSayisi(); while(c.isci.length < n){ const d = depoB(); c.isci.push({u:d.gx + 0.3, v:d.gy - 0.3, faz:'bos', hedef:null, yuk:{}}); }
   if(c.isci.length > n) c.isci.length = n;
 }
-const isciSayisi = () => Math.min(4, 1 + Math.floor(O.binalar.filter(b => ciftlikMi(b)).length / 3));
+const isciSayisi = () => Math.min(12, 1 + Math.floor(O.binalar.filter(b => ciftlikMi(b)).length / 3));
 const ciftlikBinaAcik = t => !BINA[t].csev || csev() >= BINA[t].csev;
 BINA.tarla.csev = 1; BINA.kumes.csev = 2; BINA.ahir.csev = 3; BINA.degirmen.csev = 2; BINA.bahce.csev = 5; BINA.yemf.csev = 3; BINA.paketleme.csev = 4;
 function ciftlikKareAcik(gx, gy){ const l = csev();
@@ -4513,12 +4513,55 @@ let OTO_TARLA_T = 0;
 function otoTarla(){ const l = csev(); if(l < 5 || otoAktif('hasat')) return;
   O.binalar.forEach(b => { const T = b.tarla; if(!T || T.is || !bitti(b) || T.karga) return;
     if(T.d === 'hazir') return isIste(b, 'bic');
-    if(l >= 6 && (T.d === 'bos' || T.d === 'surulu')){ const e = T.son && EKIN[T.son] && csev() >= EKIN[T.son].sv ? T.son : 'bugday';
+    if(T.d === 'ekili' && T.nem < 45 && C().kuyu) T.nem = 100;                       // Sv 5: otomatik sulama
+    if(l >= 6 && (T.d === 'bos' || T.d === 'surulu')){ const e = eksikEkin();
       if((O.ambar[e] || 0) >= 1) dus({[e]:1}); else if(O.para >= 5) O.para -= 5; else return; if(T.d === 'bos') T.d = 'surulu'; isIste(b, 'ek', e); } });
+  O.binalar.forEach(b => { if(!b.agac || !bitti(b)) return; if(b.su != null && b.su < 45 && C().kuyu) b.su = 100;    // bahçe: sulama + meyve toplama
+    if(b.agac.m > 0 && typeof agacTopla === 'function') agacTopla(b.id, true);
+    if(l >= 6 && b.agac.tur && b.agac.d === 'kutuk' && typeof agacDik === 'function') agacDik(b.id, b.agac.tur); });
   if(!O.otoTarlaHaber){ O.otoTarlaHaber = 1; tost(l >= 6 ? '🤖 Tarlalar artık kendiliğinden biçiliyor ve ekiliyor (Çiftlik Sv 6).' : '🤖 Tarlalar artık kendiliğinden biçiliyor (Çiftlik Sv 5). Sv 6\'da ekim de otomatik.'); } }
 { const _ot = otoTik; otoTik = function(dt){ _ot(dt); OTO_TARLA_T += dt; if(OTO_TARLA_T >= 2){ OTO_TARLA_T = 0; try { otoTarla(); } catch(e){} } }; }
 /* biçilen ekini hatırla: otomatik ekim aynısını eker */
 { const _ek = ek; ek = function(id, ekin){ const b = O.binalar.find(x => x.id === id); if(b && b.tarla) b.tarla.son = ekin; return _ek(id, ekin); }; }
+
+/* eksikliğe göre ekim: ambarda (depo + silo dahil) en az olan ve açık ekin; aynı turda tarlalara dağıtılır */
+let EKSIK_SAY = {};
+function eksikEkin(){ const c = C(), L = Object.keys(EKIN).filter(k => csev() >= EKIN[k].sv);
+  const stok = k => (O.ambar[k] || 0) + ((c.depo || {})[k] || 0) + ((c.silo || {})[k] || 0) + 6 * (EKSIK_SAY[k] || 0) + 6 * O.binalar.filter(b => b.tarla && b.tarla.ekin === k && b.tarla.d === 'ekili').length;
+  const e = L.sort((a, b) => stok(a) - stok(b))[0] || 'bugday'; EKSIK_SAY[e] = (EKSIK_SAY[e] || 0) + 1; setTimeout(() => { EKSIK_SAY[e]--; }, 3000); return e; }
+
+/* çiftçi sayısı: büyük çiftlikte daha çok çalışan (eski üst sınır 4) */
+/* ciftlik.js isciSayisi üst sınırı 4 → 12 yapıldı */
+
+/* Vazgeç: inşa / taşı / yol / kuyu seçerken her an çıkılabilir */
+(function(){ const d = document.createElement('button'); d.id = 'vazgec'; d.textContent = '✖ Vazgeç';
+  d.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:92px;z-index:60;display:none;border:0;border-radius:22px;padding:10px 22px;font:800 16px system-ui;background:#E53935;color:#fff;box-shadow:0 3px 10px #0005';
+  d.onclick = e => { e.stopPropagation(); INSA = null; TASI = null; if(typeof YOL_MOD !== 'undefined' && YOL_MOD) yolModu(); if(typeof KUYU_SEC !== 'undefined') KUYU_SEC = 0;
+    try { isaretGizle(); } catch(_){} d.style.display = 'none'; tost('Vazgeçildi.'); arayuz(); };
+  document.body.appendChild(d);
+  setInterval(() => { const ac = !!(INSA || TASI || (typeof YOL_MOD !== 'undefined' && YOL_MOD) || (typeof KUYU_SEC !== 'undefined' && KUYU_SEC)); d.style.display = ac ? 'block' : 'none'; }, 250); })();
+
+/* Geri al: yeni kurulan bina 20 sn içinde tam iade ile kaldırılabilir */
+let GERI_AL = null;
+{ const _ie = insaEt; insaEt = function(t, gx, gy){ const n = O.binalar.length, p = O.para; const r = _ie.apply(this, arguments);
+  if(O.binalar.length > n){ const b = O.binalar[O.binalar.length - 1], B = BINA[b.t]; GERI_AL = {id:b.id, para:p - O.para, mal:Object.assign({}, B.mal || {}), t:Date.now()}; geriAlGoster(); } return r; }; }
+function geriAlGoster(){ let d = document.getElementById('geriAl'); if(!d){ d = document.createElement('button'); d.id = 'geriAl';
+    d.style.cssText = 'position:fixed;right:10px;bottom:150px;z-index:60;border:0;border-radius:18px;padding:8px 14px;font:800 14px system-ui;background:#fff;color:#333;box-shadow:0 3px 10px #0004';
+    d.onclick = e => { e.stopPropagation(); const g = GERI_AL; if(!g || Date.now() - g.t > 20000) return; O.binalar = O.binalar.filter(x => x.id !== g.id); O.para += g.para;
+      Object.entries(g.mal).forEach(([k, n]) => O.ambar[k] = (O.ambar[k] || 0) + n); GERI_AL = null; d.style.display = 'none'; tost('↩️ Geri alındı, para iade edildi.'); kaydet(); ciz(); arayuz(); };
+    document.body.appendChild(d); }
+  d.textContent = '↩️ Geri al'; d.style.display = 'block'; clearTimeout(d._t); d._t = setTimeout(() => { d.style.display = 'none'; }, 20000); }
+
+/* depo / silo dolunca uyarı kaybolmasın: sorun çözülene kadar üstte kalır, dokununca kamyon çağrılır */
+(function(){ const d = document.createElement('div'); d.id = 'kalUyari';
+  d.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);bottom:198px;z-index:55;display:none;border-radius:14px;padding:7px 14px;font:800 13px system-ui;background:#FFE0B2;color:#8a3b00;border:2px solid #F57C00;box-shadow:0 2px 8px #0003;cursor:pointer;white-space:nowrap';
+  d.onclick = () => { if(typeof kamyonCagir === 'function') kamyonCagir(true); }; document.body.appendChild(d);
+  setInterval(() => { if(!O || !O.c) return; let m = '';
+    const birik = O.binalar.filter(b => b.tarla && Object.keys(b.hazir || {}).length).length;
+    if(depoToplam() >= DEPO_KAP || siloToplam() >= SILO_KAP) m = '⚠️ Çiftlik deposu dolu · dokun: 🚚 kamyon çağır';
+    else if(typeof ambarDolu === 'function' && ambarDolu()) m = '⚠️ Şehir ambarı dolu · Ambar\'dan ürün sat';
+    else if(birik >= 3) m = `⚠️ ${birik} tarlada ürün bekliyor · çiftçi az, depo büyüt`;
+    d.textContent = m; d.style.display = m ? 'block' : 'none'; }, 1000); })();
 </script>
 <script>/* =========================================================
    AutoCity — CANLI TEST REHBERİ (yalnız yerel sunucuda ya da ?rehber=1 ile açılır)
