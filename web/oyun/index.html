@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr"><head><script>window.SURUM='202612251109'</script><meta charset="utf-8">
+<html lang="tr"><head><script>window.SURUM='202612251110'</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>AutoCity</title>
 <style>
@@ -2778,24 +2778,24 @@ async function dokuYukle(){
 }
 /* bina seviyesi (b.sv): ev köy evi → kasaba → şehir evi → apartman; depo büyür; diğerleri hızlanır ve biraz büyür */
 const EV_SV = [{img:'kirevi', ad:'Köy evi', nufus:6}, {img:'kasabaevi', ad:'Kasaba evi', nufus:10, para:150}, {img:'sehirevi', ad:'Şehir evi', nufus:14, para:300, mal:{beton:4}, lv:4}, {img:'apart-balkon', ad:'Apartman', nufus:20, para:600, mal:{beton:8, cam:4}, lv:6}];
-const DEPO_SV = [{img:'depo'}, {img:'depo2', para:400}, {img:'depo3', para:900, mal:{celik:6}}];
+const DEPO_SV = [{img:'depo'}, {img:'depo2', para:400}, {img:'depo3', para:900, mal:{celik:6}}, {img:'depo3', para:2000, mal:{celik:10}}, {img:'depo3', para:4000, mal:{celik:16, beton:10}}, {img:'depo3', para:8000, mal:{celik:24, beton:20}}];
 // dükkân indirimi: hırdavat varsa taşıma araçları, yapı market varsa ev geliştirme %20 ucuz
 const indirim = t => O.binalar.some(b => b.t === t && bitti(b)) ? 0.8 : 1;
-const svMax = b => { const B = BINA[b.t]; return b.t === 'ev' ? 4 : b.t === 'depo' ? 3 : b.tarla || B.gizli ? 1 : (B.tarif || B.kapEk || B.guc < 0 || B.dukkan || B.nufus || B.mutlu || B.lojistik) ? 3 : 1; };
+const svMax = b => { const B = BINA[b.t]; return b.t === 'ev' ? 4 : b.t === 'depo' ? 6 : b.t === 'ambar' ? 8 : b.t === 'ekambar' ? 6 : b.tarla || B.gizli ? 1 : (B.tarif || B.kapEk || B.guc < 0 || B.dukkan || B.nufus || B.mutlu || B.lojistik) ? 3 : 1; };
 // enerji binası üretimi: seviye × çalışan oranı (işçi azsa verim düşer)
 const gucUret = (b, iO) => { const B = BINA[b.t]; return B.guc < 0 ? Math.round(-B.guc * (b.sv || 1) * (B.isci ? iO : 1)) : 0; };
-const svBilgi = (b, sv) => b.t === 'ev' ? EV_SV[sv - 1] : b.t === 'depo' ? DEPO_SV[sv - 1] : {para:BINA[b.t].para * sv, mal:sv === 3 ? {celik:3} : {}};
+const svBilgi = (b, sv) => b.t === 'ev' ? EV_SV[sv - 1] : b.t === 'depo' ? DEPO_SV[sv - 1] : b.t === 'ambar' ? {para:600 * sv, mal:sv >= 3 ? {celik:sv * 2} : {}} : b.t === 'ekambar' ? {para:BINA.ekambar.para * sv, mal:sv >= 3 ? {celik:sv * 2} : {}} : {para:BINA[b.t].para * sv, mal:sv === 3 ? {celik:3} : {}};
 const binaImg = (b, a) => a === 5 && (b.sv || 1) > 1 && (b.t === 'ev' || b.t === 'depo') ? svBilgi(b, b.sv).img : BINA[b.t].img;
 const binaNufus = b => b.t === 'ev' ? EV_SV[(b.sv || 1) - 1].nufus : (BINA[b.t].nufus || 0) * (b.sv || 1);
 const svCarpan = b => 1 + 0.5 * ((b.sv || 1) - 1);
 function yukseltDugme(b){ const sv = b.sv || 1; if(!bitti(b) || sv >= svMax(b)) return sv > 1 ? `<p class="iyi">⭐ Seviye ${sv} (en yüksek)</p>` : '';
   const Y0 = svBilgi(b, sv + 1), Y = {...Y0, para:Math.round(Y0.para * (b.t === 'ev' ? indirim('yapimarket') : 1))}, mal = Y.mal || {}, kilit = Y.lv && lv() < Y.lv;
-  const B = BINA[b.t], ne = b.t === 'ev' ? `${Y.ad} olur: 👥 ${Y.nufus} kişi` : b.t === 'depo' ? `Depo ve silo ${sv + 1} kat büyür` : B.kapEk ? `Ambar yeri +${B.kapEk}` : B.guc < 0 ? `Elektrik ${-B.guc * sv} → ${-B.guc * (sv + 1)}` : B.dukkan ? `Raf ${RAF_MAX * sv} → ${RAF_MAX * (sv + 1)} ürün` : B.tarif ? `Üretim %${50 * sv} hızlanır` : B.nufus ? `👥 +${B.nufus} kişi` : B.mutlu ? `😊 +${B.mutlu} mutluluk` : 'Daha güçlü çalışır';
+  const B = BINA[b.t], ne = b.t === 'ev' ? `${Y.ad} olur: 👥 ${Y.nufus} kişi` : b.t === 'depo' ? `Depo ve silo ${sv + 1} kat büyür` : b.t === 'ambar' ? 'Ambar yeri +400' : B.kapEk ? `Ambar yeri +${B.kapEk}` : B.guc < 0 ? `Elektrik ${-B.guc * sv} → ${-B.guc * (sv + 1)}` : B.dukkan ? `Raf ${RAF_MAX * sv} → ${RAF_MAX * (sv + 1)} ürün` : B.tarif ? `Üretim %${50 * sv} hızlanır` : B.nufus ? `👥 +${B.nufus} kişi` : B.mutlu ? `😊 +${B.mutlu} mutluluk` : 'Daha güçlü çalışır';
   return `<button class="go" style="background:#7B4FD6;box-shadow:0 4px 0 #52349a" onclick="yukselt(${b.id})" ${kilit ? 'disabled' : ''}>⬆️ Geliştir → Sv ${sv + 1}: ${ne}<br><small>💰 ${Y.para}${Object.entries(mal).map(([k, n]) => ' · ' + URUN[k].e + ' ' + n).join('')}${kilit ? ' · 🔒 Level ' + Y.lv : ''}</small></button>`; }
 function yukselt(id){ const b = O.binalar.find(x => x.id === id), sv = b.sv || 1; if(sv >= svMax(b)) return; const Y0 = svBilgi(b, sv + 1), Y = {...Y0, para:Math.round(Y0.para * (b.t === 'ev' ? indirim('yapimarket') : 1))}, mal = Y.mal || {};
   if(Y.lv && lv() < Y.lv) return tost('🔒 Level ' + Y.lv + ' gerekir.');
   if(O.para < Y.para || !var_(mal)) return tost('Eksik: ' + (O.para < Y.para ? '💰 ' + Y.para + ' ' : '') + Object.entries(mal).filter(([k, n]) => (O.ambar[k] || 0) < n).map(([k, n]) => URUN[k].e + ' ' + URUN[k].ad + ' → ' + nereden(k)).join(', '));
-  O.para -= Y.para; dus(mal); b.sv = sv + 1; if(BINA[b.t].kapEk && b.kapVerildi) O.kap += BINA[b.t].kapEk; tost(`⬆️ ${b.t === 'ev' ? Y.ad : BINA[b.t].ad} seviye ${b.sv}!`); kaydet(); ciz(); arayuz(); panelYenile(); }
+  O.para -= Y.para; dus(mal); b.sv = sv + 1; if(BINA[b.t].kapEk && b.kapVerildi) O.kap += BINA[b.t].kapEk; if(b.t === 'ambar') O.kap += 400; tost(`⬆️ ${b.t === 'ev' ? Y.ad : BINA[b.t].ad} seviye ${b.sv}!`); kaydet(); ciz(); arayuz(); panelYenile(); }
 const tx = ad => TX[ad + (GECE && TX[ad + '-gece'] ? '-gece' : '')] || TX[ad] || PIXI.Texture.EMPTY;
 let GECE = false;
 
