@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr"><head><script>window.SURUM='202612241813'</script><meta charset="utf-8">
+<html lang="tr"><head><script>window.SURUM='202612251106'</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>AutoCity</title>
 <style>
@@ -2666,7 +2666,7 @@ function tik(dt){
     b.il += dt / T.s * hiz;
     if(b.il >= 1){
       b.il = null; O.xp += 1;
-      Object.entries(T.c).forEach(([k, n]) => { b.hazir[k] = (b.hazir[k] || 0) + n * (b.cift ? 2 : 1); });
+      Object.entries(T.c).forEach(([k, n]) => { b.hazir[k] = (b.hazir[k] || 0) + n * (b.cift ? 2 : 1); if(k === 'sut' && typeof say === 'function') say('sut', n * (b.cift ? 2 : 1)); });
       if(B.tarif.length > 1){ const s = B.tarif.length; for(let k = 1; k <= s; k++){ const n = (b.tn + k) % s; if(var_(B.tarif[n].g)){ b.tn = n; break; } } }
     }
   });
@@ -2675,7 +2675,7 @@ function tik(dt){
     b.bekle += dt; if(b.bekle >= 8){ topla(b, false); b.bekle = 0; } });
   // evler yer: her 30 sn her ev 1 yemek
   O.yemT += dt; if(O.yemT >= 30){ O.yemT = 0; let ac = 0;
-    O.binalar.filter(b => BINA[b.t].nufus && bitti(b)).forEach(() => { const y = YEMEK.find(k => (O.ambar[k] || 0) > 0); if(y) dus({[y]:1}); else { const c = typeof C === 'function' ? C() : null, D = c && [c.depo, c.silo].find(D => D && YEMEK.some(k => D[k] > 0)); if(D){ const k = YEMEK.find(k => D[k] > 0); D[k]--; if(!D[k]) delete D[k]; } else ac++; } });
+    O.binalar.filter(b => BINA[b.t].nufus && bitti(b)).forEach(() => { const y = YEMEK.find(k => (O.ambar[k] || 0) > 0); if(y) dus({[y]:1}); else { const c = typeof C === 'function' ? C() : null, yk = k => D0 && D0[k] > 0 && !(typeof TAHIL !== 'undefined' && TAHIL.includes(k)), D0 = c && c.depo, D = D0 && YEMEK.some(yk) ? D0 : null; if(D){ const k = YEMEK.find(yk); D[k]--; if(!D[k]) delete D[k]; } else ac++; } });
     O.aclik = ac > 0 ? 1 : 0; }
   // vergi: her 20 sn nüfus × mutluluk
   O.vergiT += dt; if(O.vergiT >= 20){ O.vergiT = 0; const k = Math.round(S.calisan * 0.6 * (0.5 + S.mutlu / 100)); O.para += k; }
@@ -3249,7 +3249,7 @@ function isciTik(dt){
     }
     if(w.faz === 'git'){ const b = O.binalar.find(x => x.id === w.hedef); if(!b){ w.faz = 'bos'; w.hedef = null; return; }
       if(adim(w, b.gx + 0.25, b.gy - 0.3, TS.hiz * dt)){ let kap = TS.kap;
-        Object.keys(b.hazir).forEach(k => { const n = Math.min(kap, b.hazir[k]); if(n <= 0) return; w.yuk[k] = (w.yuk[k] || 0) + n; b.hazir[k] -= n; kap -= n; if(!b.hazir[k]) delete b.hazir[k]; if(k === 'sut') say('sut', n); });
+        Object.keys(b.hazir).forEach(k => { const n = Math.min(kap, b.hazir[k]); if(n <= 0) return; w.yuk[k] = (w.yuk[k] || 0) + n; b.hazir[k] -= n; kap -= n; if(!b.hazir[k]) delete b.hazir[k]; });
         w.faz = 'don'; } return; }
     if(w.faz === 'don'){ if(adim(w, dx, dy, TS.hiz * dt)){ Object.entries(w.yuk).forEach(([k, n]) => depoya(k, n)); w.yuk = {}; w.faz = 'bos'; w.hedef = null; } }
   });
@@ -3709,7 +3709,7 @@ function dukkanTik(dt){
   const S = sehir(); DK.satT += dt * (1 + S.nufus / 60);
   if(DK.satT >= 6){ DK.satT = 0;
     dukkanlar().forEach(b => { const k = BINA[b.t].dukkan.filter(k => (b.raf && b.raf[k]) > 0); if(!k.length) return; const u = k[Math.floor(Math.random() * k.length)];
-      b.raf[u]--; const kazanc = Math.round(URUN[u].d * 1.5); O.para += kazanc; O.xp += 1; b.satis = (b.satis || 0) + 1;
+      b.raf[u]--; const kazanc = Math.round(URUN[u].d * 1.5); O.para += kazanc; O.xp += 1; b.satis = (b.satis || 0) + 1; if(typeof say === 'function') say('satis');
       if(app && Math.random() < 0.5) try { efektYazi(b, `+${kazanc} 💰 ${URUN[u].e}`); } catch(e){} }); }
   // nakliye: depolar ile Lojistik arasında ara sıra kamyon (görsel + yük hissi)
   DK.nakT += dt; if(L && DK.nakT >= 14){ DK.nakT = 0;
@@ -3945,7 +3945,7 @@ GOREV.push(
 { const _ok = otoKur; otoKur = function(k){ const once = otoKurulu(k); _ok(k); if(!once && otoKurulu(k)) say('oto'); }; }
 { const _as = ardSec; ardSec = function(i){ const once = ardCozuldu(ARD_S.k); _as(i); if(!once && ardCozuldu(ARD_S.k)){ say('kod'); ses('tamam'); } }; }
 { const _at = arizaTamir; arizaTamir = function(){ const once = O.ariza && O.ariza.aktif; _at(); if(once && !O.ariza.aktif){ say('tamir'); ses('tamam'); } }; }
-{ let onceSatis = 0; setInterval(() => { if(!O || !O.binalar) return; const t = O.binalar.reduce((a, b) => a + (b.satis || 0), 0); if(onceSatis && t > onceSatis) say('satis', t - onceSatis); onceSatis = t; }, 2000); }
+{ let onceSatis = 0; setInterval(() => { if(!O || !O.binalar) return; const t = O.binalar.reduce((a, b) => a + (b.satis || 0), 0); onceSatis = t; }, 2000); }
 
 /* "Nerede yapılır?": yeni görevler doğru yere götürsün */
 { const _gg = gorevGit; gorevGit = function(i){ const G = GOREV[i]; if(!G) return; const k = G.k, ilk = t => O.binalar.find(b => b.t === t), git = b => { kameraGit(b.gx, b.gy); binaKarti(b); };
@@ -4245,7 +4245,7 @@ const CAG = [{l:1, ad:'Köy', e:'🏡'}, {l:16, ad:'Bahçe ve Orman', e:'🌳'},
 const cagOf = l => { let c = CAG[0]; CAG.forEach(x => { if(l >= x.l) c = x; }); return c; };
 
 /* yeni kilit levelleri (eski: veri.js). Atölye merkeze taşındı: Arduino dersleri erken başlar. */
-const YENI_LV = {ev:1, tarla:1, kumes:1, ahir:1, depo:1, degirmen:3, market:4, firin:5, bakkal:6, park:8, lojistik:10, ekambar:10,
+const YENI_LV = {ev:1, tarla:1, kumes:1, ahir:1, depo:1, degirmen:3, market:4, firin:5, bakkal:6, park:8, lojistik:6, ekambar:10,
   yemf:12, manav:12, ocak:12, pastane:13, demirc:14, paketleme:14, kafe:15,
   mandira:16, bahce:16, dokum:18, atolye:20, betonf:20, salca:22, orman:24, kereste:26, apart:30, camf:32, hirdavat:34, sanayidepo:35,
   yagf:36, meyvesuyu:38, recelhane:40, yapimarket:42, aletf:45, tekstil:48,
@@ -4621,6 +4621,15 @@ let BANT_T = 0;
   try { if(csev() < 5) return; O.binalar.forEach(b => { if(!ciftlikMi(b) || !b.hazir) return;
       Object.keys(b.hazir).forEach(k => { const bos = (TAHIL.includes(k) ? SILO_KAP - siloToplam() : 0) + DEPO_KAP - depoToplam(); const g = Math.min(b.hazir[k], Math.max(0, bos)); if(g <= 0) return;
         depoya(k, g); b.hazir[k] -= g; if(!b.hazir[k]) delete b.hazir[k]; }); }); } catch(e){} }; }
+
+/* XP dengesi (yol haritası: Köy çağı ~1,5 saat; bot 60 dk'da ancak Lv4 oluyordu): kazanılan her XP levele göre çarpılır */
+let XP_SON = null;
+{ const _ox = otoTik; otoTik = function(dt){ _ox(dt); try { if(XP_SON == null || O.xp < XP_SON){ XP_SON = O.xp; return; }
+    const d = O.xp - XP_SON; if(d > 0 && d < 500){ const l = lv(), k = l < 16 ? 7 : l < 51 ? 3 : 2; O.xp += d * (k - 1); } XP_SON = O.xp; } catch(e){} }; }
+
+/* harita her yeniden çizildiğinde (bina kur, yol yap, taşı) yoldaki araçlar sahneden siliniyordu: kamyonlar ve şehir arabaları kayboluyordu (24 Ara sahip notu).
+   Çizimden sonra hâlâ yolda olan araçlar sahneye geri konur. */
+{ const _cz = ciz; ciz = function(){ const r = _cz.apply(this, arguments); try { ARAC.forEach(a => { if(a.s && !a.s.destroyed) nesneK.addChild(a.s); if(a.et && !a.et.destroyed) nesneK.addChild(a.et); }); } catch(e){} return r; }; }
 </script>
 <script>/* =========================================================
    AutoCity — CANLI TEST REHBERİ (yalnız yerel sunucuda ya da ?rehber=1 ile açılır)
