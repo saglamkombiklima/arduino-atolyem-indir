@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr"><head><script>window.SURUM='202612251106'</script><meta charset="utf-8">
+<html lang="tr"><head><script>window.SURUM='202612251109'</script><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>AutoCity</title>
 <style>
@@ -4005,6 +4005,9 @@ function halkaEylem(b, gx, gy){ const L = [], id = b ? b.id : null, B = b && BIN
     if(!T.is){ if(T.d === 'hazir') L.push({e:'🌾', ad:'Biç', f:() => isIste(b, 'bic')});
       // boş tarlaya dokununca tohumlar doğrudan gelir; sürme ayrı adım değil (sahip notu 24 Ara)
       if((T.d === 'bos' || T.d === 'surulu') && !T.is) Object.entries(EKIN).filter(([k, E]) => csev() >= E.sv).slice(0, 6).forEach(([k]) => L.push({e:URUN[k].e, ad:URUN[k].ad, f:() => { if(T.d === 'bos') T.d = 'surulu'; ek(b.id, k); }}));
+      if(csev() >= 6){ const acik = Object.keys(EKIN).filter(k => csev() >= EKIN[k].sv);   // otomatik ekimde ürünü sahip seçer (sahip notu 24 Ara)
+        L.push({e:T.sabit ? URUN[T.sabit].e : '🤖', ad:T.sabit ? 'Hep ' + URUN[T.sabit].ad : 'Oto ürün', kal:1, f:() => { const i = acik.indexOf(T.sabit); T.sabit = i + 1 < acik.length ? acik[i + 1] : null;
+          tost(T.sabit ? `🔁 Bu tarla artık hep ${URUN[T.sabit].e} ${URUN[T.sabit].ad} ekecek` : '🤖 Bu tarla en eksik ürünü ekecek'); kaydet(); }}); }
       if(T.d === 'ekili' && T.nem < 70) L.push({e:'💧', ad:'Sula', f:() => KANAL.bagli.has(id) ? kuyuSula(id) : sula(id), kirmizi:T.nem < 30}); } }
   if(Object.keys(b.hazir || {}).length && !b.tarla) L.push({e:'📦', ad:'Topla', f:() => { topla(b, true); kaydet(); arayuz(); }});
   if(b.su != null && hayvanMi(b)){ if(b.su < 90) L.push({e:'💧', ad:'Su ver', f:() => bakimYap(id, 'su'), kirmizi:b.su < 25}); if(b.temiz < 90) L.push({e:'🧹', ad:'Temizle', f:() => bakimYap(id, 'temiz'), kirmizi:b.temiz < 25}); }
@@ -4465,10 +4468,16 @@ function urunKay(b, k){ if(!app || !URUN[k]) return; const [dx, dy] = (typeof YO
   t.x = x0; t.y = y0 - 8; t.zIndex = (b.gx - b.gy + 20) * 10 + 7; nesneK.addChild(t); CANLA.push({tip:'kay', g:t, t:0, x0, y0:y0 - 8, x1, y1:y1 - 8}); }
 
 const MADEN_T = new Set(['ocak', 'demirc', 'maden']);
-function asansorKur(b, R){ if(R.asansor || !bitti(b)) return; const g = new PIXI.Container(), ip = new PIXI.Graphics().moveTo(0, -90).lineTo(0, 0).stroke({color:0x37474F, width:3});
-  const kafes = new PIXI.Graphics().rect(-9, -12, 18, 14).fill(0xF2B705).stroke({color:0x5D4037, width:2}); g.addChild(ip, kafes);
-  const [x, y] = iso(b.gx, b.gy); g.x = x + (b.yon === 1 || b.yon === 3 ? 70 : -70); g.y = y - 30; g.zIndex = (b.gx - b.gy + 20) * 10 + 6; nesneK.addChild(g);
-  R.asansor = g; CANLA.push({tip:'asansor', g, kafes, b, t:Math.random() * 6}); }
+/* maden ve ocak: ağızdaki raydan vagon dolu çıkar, boşaltır, boş geri girer (sahip notu 24 Ara) */
+function asansorKur(b, R){ if(R.asansor || !bitti(b)) return; const [dx, dy] = (typeof YON_KOMSU !== 'undefined' ? YON_KOMSU[b.yon || 0] : [0, -1]);
+  const [x0, y0] = iso(b.gx + dx * 0.3, b.gy + dy * 0.3), [x1, y1] = iso(b.gx + dx * 0.72, b.gy + dy * 0.72), vx = x1 - x0, vy = y1 - y0, L = Math.hypot(vx, vy) || 1, nx = -vy / L * 6, ny = vx / L * 6;
+  const g = new PIXI.Container(), ray = new PIXI.Graphics();
+  ray.moveTo(nx, ny).lineTo(vx + nx, vy + ny).moveTo(-nx, -ny).lineTo(vx - nx, vy - ny).stroke({color:0x5D4037, width:2.5});
+  for(let k = 0; k <= 6; k++){ const f = k / 6; ray.moveTo(vx * f + nx * 1.6, vy * f + ny * 1.6).lineTo(vx * f - nx * 1.6, vy * f - ny * 1.6); } ray.stroke({color:0x8D6E63, width:2});
+  const kafes = new PIXI.Container(), kasa = new PIXI.Graphics().poly([-13, -4, 13, -4, 10, 8, -10, 8]).fill(0x607D8B).stroke({color:0x263238, width:2}).circle(-7, 10, 3).circle(7, 10, 3).fill(0x212121);
+  const cevher = new PIXI.Graphics().circle(-6, -6, 4).circle(1, -8, 5).circle(7, -5, 4).fill(b.t === 'ocak' ? 0xBDBDBD : 0x8D6E63);
+  kafes.addChild(kasa, cevher); g.addChild(ray, kafes); g.x = x0; g.y = y0 - 6; g.zIndex = R.s.zIndex + 2; nesneK.addChild(g);
+  R.asansor = g; CANLA.push({tip:'asansor', g, kafes, cevher, vx, vy, b, t:Math.random() * 6}); }
 
 function canlandir(dt, zaman){
   O.binalar.forEach(b => { try { const R = SPR[b.id]; if(!R || !R.s || R.s.destroyed) return; const B = BINA[b.t];
@@ -4478,13 +4487,14 @@ function canlandir(dt, zaman){
     const hz = Object.entries(b.hazir || {}); const top = hz.reduce((a, [, n]) => a + n, 0);
     if(R.hz != null && top > R.hz && hz.length) urunKay(b, hz[hz.length - 1][0]); R.hz = top;
     if(calisiyor && B.bolge !== 'sanayi' && BACA[binaImg(b, 5)] && Math.random() < 0.08) bacaDuman(b, R);
-    } catch(e){} });   // sarı asansör kaldırıldı (sahip notu 24 Ara): yerine maden ağzındaki raydan vagon girip çıkacak (yapılacak)
+    if(MADEN_T.has(b.t) && asama(b) === 5) asansorKur(b, R);
+    } catch(e){} });
   for(let i = CANLA.length - 1; i >= 0; i--){ const c = CANLA[i]; c.t += dt;
     if(c.g.destroyed){ CANLA.splice(i, 1); continue; }
     if(c.tip === 'kay'){ const f = Math.min(1, c.t / 1.3); c.g.x = c.x0 + (c.x1 - c.x0) * f; c.g.y = c.y0 + (c.y1 - c.y0) * f - Math.sin(f * Math.PI) * 6; c.g.alpha = f > 0.8 ? (1 - f) * 5 : 1;
       if(f >= 1){ c.g.destroy(); CANLA.splice(i, 1); } }
     else if(c.tip === 'asansor'){ if(!O.binalar.includes(c.b) || !SPR[c.b.id] || SPR[c.b.id].asansor !== c.g){ c.g.destroy(); CANLA.splice(i, 1); continue; }
-      const f = (Math.sin(c.t * 1.3) + 1) / 2; c.kafes.y = -78 * f; c.kafes.tint = f > 0.5 ? 0xFFFFFF : 0x9E9E9E; } } }
+      const p = c.t % 7, f = p < 2.5 ? p / 2.5 : p < 3.5 ? 1 : p < 6 ? 1 - (p - 3.5) / 2.5 : 0; c.kafes.x = c.vx * f; c.kafes.y = c.vy * f; c.cevher.visible = p < 3; c.kafes.alpha = f < 0.08 ? f / 0.08 : 1; } } }
 { const _c = ciz; ciz = function(){ CANLA.forEach(c => { if(c.tip === 'asansor' && !c.g.destroyed) c.g.destroy(); }); _c(); }; }
 { const _g = gorselGuncelle; gorselGuncelle = function(t){ _g(t); try { canlandir(1 / 60, t); } catch(e){} }; }
 
@@ -4537,7 +4547,7 @@ function otoTarla(){ const l = csev(); if(l < 5 || otoAktif('hasat')) return;
   O.binalar.forEach(b => { const T = b.tarla; if(!T || T.is || !bitti(b) || T.karga) return;
     if(T.d === 'hazir') return isIste(b, 'bic');
     if(T.d === 'ekili' && T.nem < 45 && C().kuyu) T.nem = 100;                       // Sv 5: otomatik sulama
-    if(l >= 6 && (T.d === 'bos' || T.d === 'surulu')){ const e = eksikEkin();
+    if(l >= 6 && (T.d === 'bos' || T.d === 'surulu')){ const e = T.sabit && EKIN[T.sabit] ? T.sabit : eksikEkin();
       if((O.ambar[e] || 0) >= 1) dus({[e]:1}); else if(O.para >= 5) O.para -= 5; else return; if(T.d === 'bos') T.d = 'surulu'; isIste(b, 'ek', e); } });
   O.binalar.forEach(b => { if(!b.agac || !bitti(b)) return; if(b.su != null && b.su < 45 && C().kuyu) b.su = 100;    // bahçe: sulama + meyve toplama
     if(b.agac.m > 0 && typeof agacTopla === 'function') agacTopla(b.id, true);
@@ -4545,7 +4555,7 @@ function otoTarla(){ const l = csev(); if(l < 5 || otoAktif('hasat')) return;
   if(!O.otoTarlaHaber){ O.otoTarlaHaber = 1; tost(l >= 6 ? '🤖 Tarlalar artık kendiliğinden biçiliyor ve ekiliyor (Çiftlik Sv 6).' : '🤖 Tarlalar artık kendiliğinden biçiliyor (Çiftlik Sv 5). Sv 6\'da ekim de otomatik.'); } }
 { const _ot = otoTik; otoTik = function(dt){ _ot(dt); OTO_TARLA_T += dt; if(OTO_TARLA_T >= 2){ OTO_TARLA_T = 0; try { otoTarla(); } catch(e){} } }; }
 /* biçilen ekini hatırla: otomatik ekim aynısını eker */
-{ const _ek = ek; ek = function(id, ekin){ const b = O.binalar.find(x => x.id === id); if(b && b.tarla) b.tarla.son = ekin; return _ek(id, ekin); }; }
+{ const _ek = ek; ek = function(id, ekin){ const b = O.binalar.find(x => x.id === id); if(b && b.tarla){ b.tarla.son = ekin; if(csev() >= 6) b.tarla.sabit = ekin; } return _ek(id, ekin); }; }
 
 /* eksikliğe göre ekim: ambarda (depo + silo dahil) en az olan ve açık ekin; aynı turda tarlalara dağıtılır */
 let EKSIK_SAY = {};
